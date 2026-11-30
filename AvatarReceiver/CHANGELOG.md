@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0-beta.4] - 2026-11-30
+
+### Fixed
+
+- **Trying again stopped at the thumbnail** - When an earlier try had already set the thumbnail, uploading the same image again stopped with "This file was already uploaded" before the avatar file was even checked. The same thumbnail counts as done now, and a thumbnail, name or description that can't be updated only warns in the console: the avatar itself is always uploaded.
+
 ## [1.3.0-beta.3] - 2026-11-30
 
 ### Fixed

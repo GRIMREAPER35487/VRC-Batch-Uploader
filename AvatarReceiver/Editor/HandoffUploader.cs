@@ -160,16 +160,32 @@ namespace Synthos.AvatarReceiver
                     bool changed = false;
                     if (!string.IsNullOrWhiteSpace(job.name) && job.name != avatar.Name) { avatar.Name = job.name; changed = true; }
                     if (!string.IsNullOrWhiteSpace(job.description) && job.description != avatar.Description) { avatar.Description = job.description; changed = true; }
+                    // Name, description and thumbnail never stop the avatar itself from uploading
                     if (changed)
                     {
                         SetStatus("Updating the name and description...", MessageType.Info, baseProgress);
-                        avatar = await VRCApi.UpdateAvatarInfo(job.avatarId, avatar);
+                        try { avatar = await VRCApi.UpdateAvatarInfo(job.avatarId, avatar); }
+                        catch (Exception ex)
+                        {
+                            Debug.LogWarning($"[Synthos Avatar Receiver] Couldn't update the name and description ({ex.Message}); uploading the avatar anyway.");
+                        }
                     }
                     string thumb = Path.Combine(job.folder, HandoffManifest.ThumbnailName);
                     if (job.hasThumbnail && File.Exists(thumb))
                     {
                         SetStatus("Uploading the thumbnail...", MessageType.Info, baseProgress);
-                        avatar = await VRCApi.UpdateAvatarImage(job.avatarId, avatar, thumb);
+                        try { avatar = await VRCApi.UpdateAvatarImage(job.avatarId, avatar, thumb); }
+                        catch (Exception ex) when (ex.Message.Contains("already uploaded"))
+                        {
+                            // A retry after an earlier try that got this far: the same image is already set
+                            Debug.Log("[Synthos Avatar Receiver] The thumbnail is already on the avatar.");
+                        }
+                        catch (Exception ex)
+                        {
+                            Debug.LogWarning($"[Synthos Avatar Receiver] Couldn't upload the thumbnail ({ex.Message}); uploading the avatar anyway.");
+                        }
+                        // The failed call may have changed nothing or something: read the avatar again
+                        avatar = await VRCApi.GetAvatar(job.avatarId, true);
                     }
                     job.infoDone = true;
                     Save(job);
