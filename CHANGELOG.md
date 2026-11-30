@@ -5,36 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.3.0-beta.5] - 2026-11-30
+## [1.3.0] - 2026-11-30
 
 ### Added
 
-- **Copy guide link** in the Commission tab, so you can send new clients the step-by-step guide for setting up and using the Avatar Receiver.
+- **Commission tab: build an avatar for someone else without their login.** Your client makes a request file with the new Synthos Avatar Receiver (for a placeholder it uploads for them, or one of their avatars) and a password only they know. Load the request, pick the outfit and the platforms they asked for, and optionally a name, description, thumbnail (resized to 800x600) and a note to them. **Build for handoff** runs the normal SDK build with all your tools and their avatar ID, PC first, and uploads nothing. Your outfit keeps its own ID afterwards. You get a `.synavatar` file in `Handoff/<avatar>/<date>` next to `Assets`, locked so only their password opens it, and they upload it to their own account with the Receiver.
+- **Lock again for a new request** locks the same build for a new request without rebuilding, for when a client forgets their password. It only works for the same avatar.
+- **Copy guide link** and **Open** in the Commission tab, for the step-by-step client guide at https://grimreaper35487.github.io/Synthos-VRC-Packages/receiver/.
+- VRCFury's PC/mobile parameter sync is set up for the client's avatar ID during the PC handoff build, so PC and mobile viewers see the same toggles even though the maker never uploads.
+- Depends on the new **Synthos Avatar Receiver** package, which lives in this repo's `AvatarReceiver/` folder. Each release builds both at the same version.
 
-Also released with the Avatar Receiver's fix for switching back to the starting platform after an upload.
+### Changed
 
-## [1.3.0-beta.4] - 2026-11-30
-
-No changes to the Batch Uploader. Released with the Avatar Receiver's fixes: large avatars failing to upload, and trying an upload again.
-
-## [1.3.0-beta.3] - 2026-11-30
-
-### Fixed
-
-- **The Commission tab could stop drawing** - Its buttons opened file pickers and changed what the tab shows in the middle of drawing it, which breaks Unity's layout. Button actions now run right after the tab is drawn.
-
-## [1.3.0-beta.2] - 2026-11-30
-
-### Fixed
-
-- **Handoff builds broke VRCFury's PC/mobile parameter sync** - VRCFury's Mobile Sync saves the PC build's parameter layout under the avatar ID once the SDK reports an upload, and lines the Android/iOS parameters up with it so PC and mobile viewers see the same toggles. A handoff build never uploads, so the layout was never saved: the mobile builds showed "You have not uploaded the desktop version of this avatar yet" and were built with their own parameter order, so they could fail to sync with PC. Right after the PC handoff build, VRCFury's pending save now runs while the client's avatar ID is still on the avatar, and a handoff always builds PC before Android and iOS (it switches to PC first if needed). The log says when the layout was saved. Build again any handoff made with 1.3.0-beta.1 that has both PC and mobile.
-
-## [1.3.0-beta.1] - 2026-11-29
-
-### Added
-
-- **Commission tab: build an avatar for someone else without their login** - The client makes a request file with the new Synthos Avatar Receiver (for an avatar on their account: a placeholder it uploads for them, or one of theirs) and a password only they know. Load the request, pick the outfit and the platforms they asked for, and optionally a name, description, thumbnail (resized to 800x600) and a note. **Build for handoff** builds each platform through the normal SDK build and all your build tools, with their avatar ID in the avatar, and nothing is uploaded. Your outfit keeps its own ID afterwards. The built files go to `Handoff/<avatar>/<date>` next to `Assets`, along with a `.synavatar` file locked for their request that only their password opens. They upload it themselves with the Avatar Receiver. **Lock again for a new request** locks the same build for a new request (for a forgotten password) without rebuilding, as long as it's for the same avatar. Avatar Compressor's size reports go into the summary as usual, and it never stops a handoff build to rebuild it.
-- Depends on the new **Synthos Avatar Receiver** package, which has the request and handoff formats. It lives in this repo's `AvatarReceiver/` folder, and each release builds both zips at the same version.
+- The README explains commissions and avatar setups in more detail and points clients to their guide.
 
 ## [1.2.0] - 2026-11-29
 
