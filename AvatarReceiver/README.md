@@ -4,7 +4,7 @@ This lets you get a commissioned avatar without giving your maker your VRChat lo
 
 Your maker builds the avatar on their computer and sends you one locked file. You open it with a password only you know and upload it to your own account with a couple of clicks.
 
-## 👉 [Read the step-by-step guide](https://grimreaper35487.github.io/Synthos-VRC-Packages/receiver/)
+## >>> [Read the step-by-step guide](https://grimreaper35487.github.io/Synthos-VRC-Packages/receiver/)
 
 The guide starts from nothing: installing the VRChat Creator Companion, making a project, adding this package, and then the request and upload, with fixes for every message you might see. In Unity, the **Help** button in the Receiver window opens it too.
 

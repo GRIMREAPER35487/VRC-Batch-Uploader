@@ -14,7 +14,7 @@
 > [!TIP]
 > **Someone is making you an avatar, and sent you here?** You don't need this tool. You need the free **Synthos Avatar Receiver**, and the guide walks you through everything from scratch:
 >
-> ### 👉 [Client guide: getting a commissioned avatar](https://grimreaper35487.github.io/Synthos-VRC-Packages/receiver/)
+> ### >>> [Client guide: getting a commissioned avatar](https://grimreaper35487.github.io/Synthos-VRC-Packages/receiver/)
 >
 > **Making avatars for clients?** See [Commissions](#6-commissions-building-for-someone-else) for how to build one, and send your clients the link above.
 
