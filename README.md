@@ -12,18 +12,18 @@
 [![GitHub Downloads (total)](https://img.shields.io/github/downloads/GRIMREAPER35487/VRC-Batch-Uploader/total?label=downloads%40total)](https://github.com/GRIMREAPER35487/VRC-Batch-Uploader/releases)
 
 > [!TIP]
-> **Someone is making you an avatar, and sent you here?** You don't need this tool. You need the free **Synthos Avatar Receiver**, and the guide walks you through everything from scratch:
+> **Commissions without sharing logins.** You can build an avatar for a client and send them one locked file, which they upload to their own account with their own password. No more asking clients for their VRChat login. See [Commissions](#6-commissions-building-for-someone-else).
+>
+> **Someone is making you an avatar, and sent you here?** You don't need this tool. You need the free **Synthos Avatar Receiver**, and this guide walks you through everything from scratch:
 >
 > ### >>> [Client guide: getting a commissioned avatar](https://grimreaper35487.github.io/Synthos-VRC-Packages/receiver/)
->
-> **Making avatars for clients?** See [Commissions](#6-commissions-building-for-someone-else) for how to build one, and send your clients the link above.
 
 > [!WARNING]
 > **Safety & Backup Advisory:** While the batch uploader is built to be non-destructive by staging material and blendshape overrides in memory and reverting them post-upload, batch operations involve automated platform switching, scene tag updates, and VRChat SDK build calls. Always ensure your avatar project and scene are **backed up or committed to version control (Git)** before running large batch uploads.
 
 A comprehensive Unity Editor workflow automation suite for VRChat avatar creators managing multiple outfits across multiple platforms (PC Windows, Android Quest, and iOS). 
 
-Automates tag switching, blueprint ID assignment, per-outfit blendshape offsets, per-slot material overrides, and seamless cross-platform batch uploads without manual intervention.
+Automates tag switching, blueprint ID assignment, per-outfit blendshape offsets, per-slot material overrides, and seamless cross-platform batch uploads without manual intervention. It can also build an avatar for a client's own account without their login, through the [Commission tab](#6-commissions-building-for-someone-else).
 
 > [!TIP]
 > **Beyond outfits: each entry is really an avatar setup**
