@@ -98,12 +98,12 @@ namespace Synthos.AvatarReceiver.Crypto
             {
                 long headerSize = Magic.Length + SaltSize + 4 + X25519.KeySize + IvSize;
                 if (input.Length < headerSize + 16 + MacSize)
-                    throw new HandoffUnlockException("This isn't a handoff file (it's too small).");
+                    throw new HandoffUnlockException("This doesn't look like a handoff file. It's too small.");
 
                 var magic = ReadExact(input, Magic.Length);
                 for (int i = 0; i < Magic.Length; i++)
                     if (magic[i] != Magic[i])
-                        throw new HandoffUnlockException("This isn't a handoff file, or it was made by a newer version.");
+                        throw new HandoffUnlockException("This isn't a handoff file, or it was made with a newer version. Try updating the Synthos packages.");
 
                 byte[] salt = ReadExact(input, SaltSize);
                 var iterBytes = ReadExact(input, 4);
@@ -140,7 +140,7 @@ namespace Synthos.AvatarReceiver.Crypto
                     byte[] expected = ReadExact(input, MacSize);
                     if (!FixedTimeEquals(hmac.Hash, expected))
                         throw new HandoffUnlockException(
-                            "Wrong password, or the file wasn't made for this request (or it is damaged).");
+                            "Wrong password. If you're sure it's right, the file might be for a different request or got damaged.");
                 }
 
                 // Pass 2: decrypt

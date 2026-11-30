@@ -26,7 +26,7 @@ namespace Synthos.AvatarReceiver
         public static async Task<string> UploadAsync(string avatarName, Action<string> status)
         {
             if (!VRCSdkControlPanel.TryGetBuilder<IVRCSdkAvatarBuilderApi>(out var builder))
-                throw new InvalidOperationException("Open the VRChat SDK panel (VRChat SDK > Show Control Panel) and stay on its Builder tab.");
+                throw new InvalidOperationException("Open the SDK panel (VRChat SDK > Show Control Panel) and leave it on the Builder tab.");
             if (!APIUser.IsLoggedIn)
                 throw new InvalidOperationException("Log in to the VRChat SDK panel first.");
 
@@ -40,18 +40,18 @@ namespace Synthos.AvatarReceiver
                 var avatar = new VRCAvatar
                 {
                     Name = string.IsNullOrWhiteSpace(avatarName) ? DefaultName : avatarName.Trim(),
-                    Description = "Placeholder for a commission, replaced by the finished avatar.",
+                    Description = "Placeholder for a commission. Gets replaced by the finished avatar.",
                     Tags = new System.Collections.Generic.List<string>(),
                     ReleaseStatus = "private",
                 };
 
-                status?.Invoke("Uploading the placeholder (this is a normal SDK upload)...");
+                status?.Invoke("Uploading the placeholder...");
                 await builder.BuildAndUpload(root, avatar, thumbnail);
 
                 var pm = root.GetComponent<PipelineManager>();
                 string id = pm != null ? pm.blueprintId : null;
                 if (string.IsNullOrWhiteSpace(id))
-                    throw new InvalidOperationException("The upload finished but no avatar ID came back.");
+                    throw new InvalidOperationException("The upload finished, but VRChat didn't send back an avatar ID.");
                 return id;
             }
             finally

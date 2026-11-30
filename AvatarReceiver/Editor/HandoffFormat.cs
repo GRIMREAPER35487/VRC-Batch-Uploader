@@ -66,7 +66,7 @@ namespace Synthos.AvatarReceiver
             if (r == null || r.format != FormatId)
                 throw new InvalidDataException("This isn't a Synthos avatar request file.");
             if (r.version > 1)
-                throw new InvalidDataException("This request was made by a newer version of the Avatar Receiver. Update the Synthos packages.");
+                throw new InvalidDataException("This request was made with a newer version of the Avatar Receiver. Update the Synthos packages.");
             if (string.IsNullOrWhiteSpace(r.avatarId) || !r.avatarId.StartsWith("avtr_"))
                 throw new InvalidDataException("The request has no avatar ID.");
             if (string.IsNullOrEmpty(r.publicKey) || r.publicKey.Length != 64)
@@ -236,14 +236,14 @@ namespace Synthos.AvatarReceiver
             if (manifest == null || manifest.format != HandoffManifest.FormatId)
                 throw new InvalidDataException("The handoff file's manifest isn't readable.");
             if (manifest.version > 1)
-                throw new InvalidDataException("This handoff file was made by a newer version. Update the Synthos packages.");
+                throw new InvalidDataException("This handoff file was made with a newer version. Update the Synthos packages.");
 
             foreach (var f in manifest.files)
             {
                 string path = Path.Combine(folder, f.file);
                 if (!File.Exists(path)) throw new InvalidDataException($"The {HandoffPlatforms.Label(f.platform)} file is missing from the handoff.");
                 if (!string.Equals(HandoffCrypto.Sha256File(path), f.sha256, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidDataException($"The {HandoffPlatforms.Label(f.platform)} file doesn't match its checksum.");
+                    throw new InvalidDataException($"The {HandoffPlatforms.Label(f.platform)} file is damaged (its checksum doesn't match).");
             }
             if (manifest.hasThumbnail && !File.Exists(Path.Combine(folder, HandoffManifest.ThumbnailName)))
                 manifest.hasThumbnail = false;

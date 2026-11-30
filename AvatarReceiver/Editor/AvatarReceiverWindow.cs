@@ -115,7 +115,7 @@ namespace Synthos.AvatarReceiver
                 }
                 else
                 {
-                    EditorGUILayout.LabelField("Not logged in. Log in with the VRChat SDK panel.", EditorStyles.wordWrappedLabel);
+                    EditorGUILayout.LabelField("Not logged in. Open the SDK panel to log in.", EditorStyles.wordWrappedLabel);
                 }
                 if (GUILayout.Button("SDK panel", GUILayout.Width(80)))
                     EditorApplication.delayCall += () => EditorApplication.ExecuteMenuItem("VRChat SDK/Show Control Panel");
@@ -127,8 +127,8 @@ namespace Synthos.AvatarReceiver
         private void DrawRequest()
         {
             EditorGUILayout.HelpBox(
-                "Your maker builds the avatar for an avatar ID on your account, and you upload it yourself, so you never share your login. " +
-                "Pick the avatar it goes on, pick a password, and send the request file to your maker.",
+                "Your maker builds the avatar and you upload it yourself, so you don't have to give them your login. " +
+                "Choose an avatar, set a password, then send the request file to your maker.",
                 MessageType.None);
 
             EditorGUILayout.LabelField("Avatar it goes on", EditorStyles.boldLabel);
@@ -136,9 +136,9 @@ namespace Synthos.AvatarReceiver
             {
                 using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
                 {
-                    EditorGUILayout.LabelField("New placeholder (recommended)", EditorStyles.miniBoldLabel);
+                    EditorGUILayout.LabelField("New placeholder (easiest)", EditorStyles.miniBoldLabel);
                     EditorGUILayout.LabelField(
-                        "Uploads a small private cube avatar with the SDK's normal upload. The finished avatar replaces it.",
+                        "Uploads a small private cube. Your finished avatar replaces it later.",
                         EditorStyles.wordWrappedMiniLabel);
                     _placeholderName = EditorGUILayout.TextField("Name", _placeholderName);
                     if (GUILayout.Button("Upload placeholder avatar"))
@@ -147,7 +147,7 @@ namespace Synthos.AvatarReceiver
 
                 using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
                 {
-                    EditorGUILayout.LabelField("Or one of your avatars (it gets replaced)", EditorStyles.miniBoldLabel);
+                    EditorGUILayout.LabelField("Or use one of your avatars (it gets replaced)", EditorStyles.miniBoldLabel);
                     using (new EditorGUILayout.HorizontalScope())
                     {
                         if (_myAvatars != null && _myAvatars.Count > 0)
@@ -186,8 +186,8 @@ namespace Synthos.AvatarReceiver
             EditorGUILayout.Space(6);
             EditorGUILayout.LabelField("Password", EditorStyles.boldLabel);
             EditorGUILayout.LabelField(
-                "Only you know it: it isn't saved and isn't in the request file. You type it again to open the avatar, on any computer. " +
-                "If you forget it, make a new request for the same avatar and your maker can lock it again in seconds.",
+                "You'll need this to open the avatar when it comes back. It isn't saved anywhere or put in the request file. " +
+                "If you forget it, just make a new request for the same avatar and your maker can lock it again.",
                 EditorStyles.wordWrappedMiniLabel);
             _password = EditorGUILayout.PasswordField("Password", _password);
             _passwordConfirm = EditorGUILayout.PasswordField("Again", _passwordConfirm);
@@ -208,9 +208,9 @@ namespace Synthos.AvatarReceiver
         private string RequestProblem()
         {
             if (!APIUser.IsLoggedIn) return "Log in to the VRChat SDK panel first.";
-            if (string.IsNullOrEmpty(_avatarId)) return "Upload a placeholder or pick one of your avatars.";
-            if (!_wantPC && !_wantAndroid && !_wantIOS) return "Pick at least one platform.";
-            if (_password.Length < 8) return "Use a password of at least 8 characters.";
+            if (string.IsNullOrEmpty(_avatarId)) return "Upload a placeholder or choose one of your avatars.";
+            if (!_wantPC && !_wantAndroid && !_wantIOS) return "Tick at least one platform.";
+            if (_password.Length < 8) return "The password needs to be at least 8 characters.";
             if (_password != _passwordConfirm) return "The two passwords don't match.";
             return null;
         }
@@ -224,7 +224,7 @@ namespace Synthos.AvatarReceiver
                 _avatarId = id;
                 _avatarName = string.IsNullOrWhiteSpace(_placeholderName) ? BlankAvatar.DefaultName : _placeholderName.Trim();
                 _myAvatars = null;
-                SetRequestStatus("Placeholder uploaded. Now pick the platforms and a password.", MessageType.Info);
+                SetRequestStatus("Placeholder uploaded. Now tick your platforms and set a password.", MessageType.Info);
             }
             catch (Exception ex)
             {
@@ -249,7 +249,7 @@ namespace Synthos.AvatarReceiver
                 };
                 _myAvatars = await VRCApi.Get<List<VRCAvatar>>("avatars", query, forceRefresh: true) ?? new List<VRCAvatar>();
                 _myAvatarIndex = _myAvatars.FindIndex(a => a.ID == _avatarId);
-                SetRequestStatus(_myAvatars.Count == 0 ? "No avatars on this account yet. Upload a placeholder instead." : "", MessageType.Info);
+                SetRequestStatus(_myAvatars.Count == 0 ? "You don't have any avatars yet. Upload a placeholder instead." : "", MessageType.Info);
             }
             catch (Exception ex)
             {
@@ -271,7 +271,7 @@ namespace Synthos.AvatarReceiver
 
             try
             {
-                EditorUtility.DisplayProgressBar("Avatar Receiver", "Making the key from your password...", 0.5f);
+                EditorUtility.DisplayProgressBar("Avatar Receiver", "Setting up your password...", 0.5f);
                 byte[] salt = HandoffCrypto.RandomBytes(HandoffCrypto.SaltSize);
                 int iterations = HandoffCrypto.DefaultIterations;
                 byte[] publicKey = HandoffCrypto.DerivePublicKey(_password, salt, iterations);
@@ -295,7 +295,7 @@ namespace Synthos.AvatarReceiver
                 request.Save(path);
 
                 _password = _passwordConfirm = "";
-                SetRequestStatus($"Saved. Send this file to your maker:\n{path}\nIt has no password or login in it.", MessageType.Info);
+                SetRequestStatus($"Saved. Send this file to your maker:\n{path}\nYour password and login aren't in it.", MessageType.Info);
                 EditorUtility.RevealInFinder(path);
             }
             catch (Exception ex)
@@ -354,7 +354,7 @@ namespace Synthos.AvatarReceiver
                 EditorGUILayout.Space(6);
                 using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
                 {
-                    EditorGUILayout.LabelField(string.IsNullOrEmpty(_manifest.name) ? "(keeps your avatar's name)" : _manifest.name, EditorStyles.boldLabel);
+                    EditorGUILayout.LabelField(string.IsNullOrEmpty(_manifest.name) ? "(keeps your current avatar name)" : _manifest.name, EditorStyles.boldLabel);
                     if (!string.IsNullOrEmpty(_manifest.description))
                         EditorGUILayout.LabelField(_manifest.description, EditorStyles.wordWrappedMiniLabel);
                     EditorGUILayout.LabelField("Avatar", _manifest.avatarId);
@@ -363,10 +363,10 @@ namespace Synthos.AvatarReceiver
                     EditorGUILayout.LabelField("Built with", "Unity " + _manifest.unityVersion);
                     foreach (var f in _manifest.files)
                     {
-                        string support = HandoffUploader.CanBuildFor(f.platform) ? "" : "  (build support not installed)";
+                        string support = HandoffUploader.CanBuildFor(f.platform) ? "" : "  (needs build support installed)";
                         EditorGUILayout.LabelField(HandoffPlatforms.Label(f.platform), $"{f.size / (1024f * 1024f):0.00} MiB{support}");
                     }
-                    if (_manifest.hasThumbnail) EditorGUILayout.LabelField("Thumbnail", "included");
+                    if (_manifest.hasThumbnail) EditorGUILayout.LabelField("Thumbnail", "Yes");
                     if (!string.IsNullOrEmpty(_manifest.note))
                         EditorGUILayout.HelpBox("From your maker: " + _manifest.note, MessageType.None);
                 }
@@ -410,12 +410,12 @@ namespace Synthos.AvatarReceiver
             string mine = HandoffPackage.UnityMajorMinor(Application.unityVersion);
             string theirs = HandoffPackage.UnityMajorMinor(_manifest.unityVersion);
             if (mine != theirs)
-                return $"This avatar was built with Unity {_manifest.unityVersion} and this project is Unity {Application.unityVersion}. " +
-                       $"Open a Unity {theirs} project to upload it (VRChat only loads avatars built with the Unity version they say they use).";
+                return $"This avatar was built with Unity {_manifest.unityVersion}, but this project is on Unity {Application.unityVersion}. " +
+                       $"Upload it from a Unity {theirs} project instead, or VRChat won't load it properly.";
             var missing = _manifest.files.Where(f => !HandoffUploader.CanBuildFor(f.platform)).Select(f => HandoffPlatforms.Label(f.platform)).ToList();
             if (missing.Count > 0)
-                return $"Install {string.Join(" and ", missing)} build support for this Unity version in Unity Hub (Installs > Add modules). " +
-                       "The SDK uploads each platform from its own build target.";
+                return $"You need {string.Join(" and ", missing)} build support for this Unity version. " +
+                       "Add it in Unity Hub under Installs > Add modules.";
             return null;
         }
 
@@ -458,13 +458,13 @@ namespace Synthos.AvatarReceiver
                 var avatar = await VRCApi.GetAvatar(avatarId, true);
                 _ownerOk = avatar.AuthorId == APIUser.CurrentUser?.id;
                 _ownerCheck = _ownerOk
-                    ? $"Goes on your avatar \"{avatar.Name}\". Uploading replaces what's on it now."
-                    : "This avatar isn't on the account logged in to the SDK. Log in with the account you made the request with.";
+                    ? $"This goes on your avatar \"{avatar.Name}\" and replaces what's on it now."
+                    : "This avatar isn't on the account you're logged in with. Log in with the account you made the request on.";
             }
             catch (Exception ex)
             {
                 _ownerOk = false;
-                _ownerCheck = $"Couldn't find the avatar on your account: {ex.Message}";
+                _ownerCheck = $"Couldn't find the avatar on your account ({ex.Message}).";
             }
             Repaint();
         }

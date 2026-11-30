@@ -109,7 +109,7 @@ namespace Synthos.AvatarReceiver
             var job = Load();
             SessionState.EraseString(JobKey);
             EditorApplication.update -= Resume;
-            EndWith("Upload cancelled. Platforms already uploaded stay uploaded.", MessageType.Warning, 0f, job);
+            EndWith("Upload cancelled. Any platforms that already finished are still uploaded.", MessageType.Warning, 0f, job);
         }
 
         private static void Resume()
@@ -133,7 +133,7 @@ namespace Synthos.AvatarReceiver
                     // The SDK restores its login when its panel is open
                     EditorApplication.ExecuteMenuItem("VRChat SDK/Show Control Panel");
                 }
-                SetStatus("Waiting for the VRChat SDK login (keep the SDK panel open)...", MessageType.Info, Progress);
+                SetStatus("Waiting for the SDK to log in. Keep the SDK panel open...", MessageType.Info, Progress);
                 return;
             }
             _loginWaitStart = -1;
@@ -170,12 +170,12 @@ namespace Synthos.AvatarReceiver
                 float baseProgress = total > 0 ? job.done.Count / (float)total : 0f;
                 string label = HandoffPlatforms.Label(platform);
                 string bundle = Path.Combine(job.folder, HandoffPlatforms.FileName(platform));
-                if (!File.Exists(bundle)) throw new FileNotFoundException($"The unlocked {label} file is gone. Open the handoff file again.");
+                if (!File.Exists(bundle)) throw new FileNotFoundException($"The unlocked {label} file is missing. Unlock the handoff file again.");
 
-                SetStatus($"Checking the avatar ({label})...", MessageType.Info, baseProgress);
+                SetStatus($"Checking your avatar ({label})...", MessageType.Info, baseProgress);
                 var avatar = await VRCApi.GetAvatar(job.avatarId, true);
                 if (avatar.AuthorId != APIUser.CurrentUser?.id)
-                    throw new InvalidOperationException("This avatar isn't on the account logged in to the SDK.");
+                    throw new InvalidOperationException("This avatar isn't on the account you're logged in with.");
 
                 await CheckCopyrightAgreement(job.avatarId, avatar);
 
@@ -245,10 +245,10 @@ namespace Synthos.AvatarReceiver
                     // The SDK can also give up without an error, so never take the upload's word for it
                     if (!await IsAttached(job.avatarId, platform, md5))
                     {
-                        SetStatus($"Attaching the {label} avatar...", MessageType.Info, baseProgress);
+                        SetStatus($"Finishing the {label} upload...", MessageType.Info, baseProgress);
                         if (!await AttachUploadedFile(job.avatarId, platform, md5))
                             throw new InvalidOperationException(
-                                $"The {label} avatar didn't reach your avatar" +
+                                $"The {label} version didn't make it onto your avatar" +
                                 (uploadError != null ? $" ({uploadError.Message})" : "") +
                                 ". Click Upload to my avatar to try again.");
                     }
@@ -353,7 +353,7 @@ namespace Synthos.AvatarReceiver
             EditorApplication.update -= Resume;
             string platforms = string.Join(", ", job.done.Select(HandoffPlatforms.Label));
             Debug.Log($"[Synthos Avatar Receiver] Handoff upload finished ({platforms}).");
-            EndWith($"Done: uploaded {platforms} to your avatar ({job.avatarId}). It shows up in-game after VRChat finishes processing it.",
+            EndWith($"Done! Uploaded {platforms} to your avatar ({job.avatarId}). It can take a few minutes to show up in-game.",
                 MessageType.Info, 1f, job);
         }
 
