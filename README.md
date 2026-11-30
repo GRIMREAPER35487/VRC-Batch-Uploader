@@ -12,7 +12,11 @@
 [![GitHub Downloads (total)](https://img.shields.io/github/downloads/GRIMREAPER35487/VRC-Batch-Uploader/total?label=downloads%40total)](https://github.com/GRIMREAPER35487/VRC-Batch-Uploader/releases)
 
 > [!TIP]
-> **Here to upload an avatar someone made for you?** You don't need this tool. Follow the [client guide](https://grimreaper35487.github.io/Synthos-VRC-Packages/receiver/) instead.
+> **Someone is making you an avatar, and sent you here?** You don't need this tool. You need the free **Synthos Avatar Receiver**, and the guide walks you through everything from scratch:
+>
+> ### 👉 [Client guide: getting a commissioned avatar](https://grimreaper35487.github.io/Synthos-VRC-Packages/receiver/)
+>
+> **Making avatars for clients?** See [Commissions](#6-commissions-building-for-someone-else) for how to build one, and send your clients the link above.
 
 > [!WARNING]
 > **Safety & Backup Advisory:** While the batch uploader is built to be non-destructive by staging material and blendshape overrides in memory and reverting them post-upload, batch operations involve automated platform switching, scene tag updates, and VRChat SDK build calls. Always ensure your avatar project and scene are **backed up or committed to version control (Git)** before running large batch uploads.
@@ -58,6 +62,7 @@ Once started, the entire queue runs completely unattended—automatically handli
 - **Audible Chimes & Error Alerts:** Features an optional completion chime when the entire batch finishes, plus immediate audio alert tones if an avatar encounters a build or upload error.
 - **Proceed & Warn on Error:** Optional "click and walk away" mode to log warnings and continue uploading the remainder of the queue if an outfit fails, preventing a single failure from halting an entire batch.
 - **New Outfit Setup (Express & Advanced Modes):** Streamlines setting up and uploading brand-new outfits that don't have a Blueprint ID yet. Includes one-click **Express Setup** (clears PipelineManager ID, auto-generates thumbnails, auto-detects SPS/DPS content warnings, builds and uploads as a new avatar, and writes back the newly generated ID; new avatars are created from the PC (Windows) build target) and **Advanced Setup** for per-outfit review and customization.
+- **Commission Handoff:** Build an avatar for a client without their VRChat login. They request it with the free Synthos Avatar Receiver, you build it in the **Commission** tab, and they upload the locked file to their own account with their password. See [Commissions](#6-commissions-building-for-someone-else) and the [client guide](https://grimreaper35487.github.io/Synthos-VRC-Packages/receiver/).
 - **Automated Legacy Migration:** Seamlessly detects and imports existing outfit data, blendshapes, material overrides, and blueprint IDs from previous tool configurations (`ProjectSettings/VRC_Batch_Uploader/` and `ProjectSettings/ShiroTools/`) without losing project data.
 
 ## How It Works
@@ -105,13 +110,18 @@ Once started, the entire queue runs completely unattended—automatically handli
 ### 6. Commissions: Building for Someone Else
 The **Commission** tab lets you build an avatar for a client without needing their VRChat login.
 
-> **Getting a commission as a client?** Follow the [step-by-step client guide](https://grimreaper35487.github.io/Synthos-VRC-Packages/receiver/). Makers can send that link to clients with **Copy guide link** in the Commission tab.
+> [!TIP]
+> **Send your client this link first:** [https://grimreaper35487.github.io/Synthos-VRC-Packages/receiver/](https://grimreaper35487.github.io/Synthos-VRC-Packages/receiver/)
+>
+> It's a step-by-step guide for people who have never opened Unity. It covers installing the VCC, the Receiver and Android/iOS support, making the request, uploading, and what to do about each error. You can copy it any time with **Copy guide link** in the Commission tab.
 
 1. Your client installs the Synthos Avatar Receiver from VCC and opens **Tools > Synthos > Avatar Receiver**. They pick an avatar on their account (or upload a placeholder), set a password, and send you the `.synrequest` file. You get the Receiver automatically with the Batch Uploader.
 2. Load their request, pick the outfit and the platforms they asked for, and add a name, description, thumbnail or note if you want. Then click **Build for handoff**. It runs the normal SDK build with all your tools and their avatar ID, but doesn't upload anything.
 3. Send them the `.synavatar` file from `Handoff/<avatar>/<date>`. Only their password opens it, and they upload it themselves with the Receiver.
 
-If they forget the password, they can send you a new request for the same avatar and you can use **Lock again for a new request**, which skips the rebuild. You'll both need to be on the same Unity version.
+If they forget the password, they can send you a new request for the same avatar and you can use **Lock again for a new request**, which skips the rebuild.
+
+Before you start, check with your client that you're both on the same Unity version, since VRChat only loads avatars built with the version they're uploaded from. The request file tells you which version they're on, and the Commission tab warns you if it doesn't match yours.
 
 ### 7. Preferences & Settings
 - **Reset to First Outfit:** Automatically resets the avatar in your scene to the first outfit after a batch upload finishes.
@@ -130,7 +140,9 @@ Add the Synthos package repository:
 ```
 https://grimreaper35487.github.io/Synthos-VRC-Packages/index.json
 ```
-Then search for **Synthos Batch Uploader** in the package list and click **Install**.
+Then search for **Synthos Batch Uploader** in the package list and click **Install**. You can also use the **Add to VCC** button on the [package listing page](https://grimreaper35487.github.io/Synthos-VRC-Packages/).
+
+Clients getting a commission only need **Synthos Avatar Receiver** from the same list. The [client guide](https://grimreaper35487.github.io/Synthos-VRC-Packages/receiver/) covers installing it.
 
 ## What's Next
 
