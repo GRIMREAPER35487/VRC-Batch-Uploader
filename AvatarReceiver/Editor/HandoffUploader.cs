@@ -35,6 +35,7 @@ namespace Synthos.AvatarReceiver
         }
 
         private const string JobKey = "SynthosAvatarReceiver.Job";
+        private const string LastStatusKey = "SynthosAvatarReceiver.LastStatus";
 
         public static string Status { get; private set; } = "";
         public static MessageType StatusType { get; private set; } = MessageType.None;
@@ -51,6 +52,15 @@ namespace Synthos.AvatarReceiver
 
         static HandoffUploader()
         {
+            // Switching back to the starting platform reloads scripts: keep the last result showing
+            string last = SessionState.GetString(LastStatusKey, "");
+            int sep = last.IndexOf('|');
+            if (sep > 0 && int.TryParse(last.Substring(0, sep), out int lastType))
+            {
+                Status = last.Substring(sep + 1);
+                StatusType = (MessageType)lastType;
+                Progress = StatusType == MessageType.Info ? 1f : 0f;
+            }
             // The SDK reports progress of large (multipart) uploads from a background thread. Anything
             // touching Unity there (a window Repaint) throws inside the SDK's send and fails the upload,
             // so those updates are only stored and announced from the main thread here
@@ -87,6 +97,7 @@ namespace Synthos.AvatarReceiver
             job.remaining = order;
 
             Save(job);
+            SessionState.EraseString(LastStatusKey);
             SetStatus("Starting upload...", MessageType.Info, 0f);
             _resumeNotBefore = 0;
             EditorApplication.update -= Resume;
@@ -95,9 +106,10 @@ namespace Synthos.AvatarReceiver
 
         public static void Cancel()
         {
+            var job = Load();
             SessionState.EraseString(JobKey);
             EditorApplication.update -= Resume;
-            SetStatus("Upload cancelled. Platforms already uploaded stay uploaded.", MessageType.Warning, 0f);
+            EndWith("Upload cancelled. Platforms already uploaded stay uploaded.", MessageType.Warning, 0f, job);
         }
 
         private static void Resume()
@@ -340,11 +352,9 @@ namespace Synthos.AvatarReceiver
             SessionState.EraseString(JobKey);
             EditorApplication.update -= Resume;
             string platforms = string.Join(", ", job.done.Select(HandoffPlatforms.Label));
-            SetStatus($"Done: uploaded {platforms} to your avatar ({job.avatarId}). It shows up in-game after VRChat finishes processing it.",
-                MessageType.Info, 1f);
             Debug.Log($"[Synthos Avatar Receiver] Handoff upload finished ({platforms}).");
-            if (!string.IsNullOrEmpty(job.initialPlatform) && job.initialPlatform != CurrentPlatform())
-                Debug.Log($"[Synthos Avatar Receiver] The build target is now {CurrentPlatform()}; switch back in Build Settings if you need {job.initialPlatform}.");
+            EndWith($"Done: uploaded {platforms} to your avatar ({job.avatarId}). It shows up in-game after VRChat finishes processing it.",
+                MessageType.Info, 1f, job);
         }
 
         private static void Fail(Job job, string error)
@@ -352,8 +362,32 @@ namespace Synthos.AvatarReceiver
             SessionState.EraseString(JobKey);
             EditorApplication.update -= Resume;
             string done = job.done.Count > 0 ? $" Already uploaded: {string.Join(", ", job.done.Select(HandoffPlatforms.Label))}." : "";
-            SetStatus($"Upload stopped: {error}{done}", MessageType.Error, Progress);
             Debug.LogError($"[Synthos Avatar Receiver] Upload stopped: {error}");
+            EndWith($"Upload stopped: {error}{done}", MessageType.Error, Progress, job);
+        }
+
+        /// <summary>
+        /// Shows the final result and switches back to the platform the upload started on. The result
+        /// is kept in SessionState because the switch reloads scripts.
+        /// </summary>
+        private static void EndWith(string status, MessageType type, float progress, Job job)
+        {
+            SessionState.SetString(LastStatusKey, (int)type + "|" + status);
+            SetStatus(status, type, progress);
+            string back = job?.initialPlatform;
+            if (string.IsNullOrEmpty(back) || back == CurrentPlatform()) return;
+            // Waits for a step still in flight (a cancel during an upload) so the switch can't cut it off
+            EditorApplication.CallbackFunction switchBack = null;
+            switchBack = () =>
+            {
+                if (_stepRunning || EditorApplication.isCompiling || EditorApplication.isUpdating) return;
+                EditorApplication.update -= switchBack;
+                if (IsRunning || back == CurrentPlatform()) return;
+                Debug.Log($"[Synthos Avatar Receiver] Switching back to {HandoffPlatforms.Label(back)}.");
+                if (!SwitchTo(back, out string error))
+                    Debug.LogWarning($"[Synthos Avatar Receiver] {error} Switch back in Build Settings.");
+            };
+            EditorApplication.update += switchBack;
         }
 
         public static string CurrentPlatform()

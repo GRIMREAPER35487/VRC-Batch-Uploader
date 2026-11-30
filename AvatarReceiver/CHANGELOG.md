@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0-beta.5] - 2026-11-30
+
+### Fixed
+
+- **The build target stayed on Android or iOS after an upload** - Uploading each platform switches Unity's build target, and the receiver only logged a note at the end instead of switching back. When an upload finishes, stops or is cancelled, it now switches back to the platform you started on, after anything still being sent has ended. The result message stays in the window through the reload that switch causes.
+
 ## [1.3.0-beta.4] - 2026-11-30
 
 ### Fixed
