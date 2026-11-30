@@ -552,6 +552,13 @@ namespace Synthos.BatchUploader
                 return;
             }
 
+            if (_mainPage == 3)
+            {
+                if (_outfitsParent == null) DrawNoOutfitsMessage();
+                else DrawHandoffPage();
+                return;
+            }
+
             if (_outfitsParent == null)
             {
                 DrawNoOutfitsMessage();
@@ -561,15 +568,15 @@ namespace Synthos.BatchUploader
             DrawOutfitPage(_mainPage == 1);
         }
 
-        private int _mainPage; // 0 = Outfits, 1 = New Outfits, 2 = Defaults
+        private int _mainPage; // 0 = Outfits, 1 = New Outfits, 2 = Defaults, 3 = Commission
 
         private void DrawMainPageTabs()
         {
             int newCount = _outfits.Count(o => o != null && o.Go != null && string.IsNullOrWhiteSpace(o.BlueprintId));
             string newLabel = newCount > 0 ? $"New Outfits ({newCount})" : "New Outfits";
             _mainPage = GUILayout.Toolbar(
-                Mathf.Clamp(_mainPage, 0, 2),
-                new[] { "Outfits", newLabel, "Defaults" },
+                Mathf.Clamp(_mainPage, 0, 3),
+                new[] { "Outfits", newLabel, "Defaults", "Commission" },
                 GUILayout.Height(24));
         }
 
@@ -2690,6 +2697,22 @@ namespace Synthos.BatchUploader
                         continue;
                     }
 
+                    // --- Handoff step: build with the client's avatar ID into a handoff file, no upload ---
+                    if (parts.Length > 3 && parts[3] == HANDOFF_STEP)
+                    {
+                        SetStatus($"[{currentIndex + 1}/{total}] Building {outfitName} ({platform}) for handoff — no upload...", MessageType.Info);
+                        _batchSubProgress = 0.4f;
+                        Repaint();
+                        await RunHandoffBuildStep(outfit, targetAvatarRoot, blueprintId, platform);
+
+                        _batchSubProgress = 1.0f;
+                        Repaint();
+                        queue.RemoveAt(0);
+                        SessionState.SetString(SESSION_BATCH_QUEUE, string.Join("\n", queue));
+                        SessionState.SetInt(SESSION_BATCH_INDEX, currentIndex + 1);
+                        continue;
+                    }
+
                     // --- Build & Upload Phase ---
                     SetStatus($"[{currentIndex + 1}/{total}] Building & Uploading {outfitName} ({platform}) using {targetAvatarRoot.name}...", MessageType.Info);
                     _batchSubProgress = 0.4f;
@@ -2991,9 +3014,9 @@ namespace Synthos.BatchUploader
             bool isDirectUpload = SessionState.GetBool(SESSION_IS_DIRECT_UPLOAD, false);
             SessionState.EraseBool(SESSION_IS_DIRECT_UPLOAD);
 
-            string summary = isDirectUpload
+            string summary = TakeHandoffSummary() ?? (isDirectUpload
                 ? $"Upload complete — {succeeded}/{total} uploads finished."
-                : $"Queue complete — {succeeded}/{total} uploads finished.";
+                : $"Queue complete — {succeeded}/{total} uploads finished.");
             if (skippedList.Length > 0)
             {
                 summary += "\n\n" + FormatSkippedSummary(skippedList) +
@@ -3072,6 +3095,7 @@ namespace Synthos.BatchUploader
             EditorApplication.update -= HandleResumeBatch;
             SessionState.SetBool(SESSION_BATCH_ACTIVE, false);
             SessionState.EraseBool(SESSION_IS_DIRECT_UPLOAD);
+            EndHandoffJobOnCancel();
             ClearSizeReports();
             SessionState.EraseBool(SESSION_RESET_ON_WAKE);
             _isBatchUploading = false;

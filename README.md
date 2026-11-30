@@ -99,7 +99,15 @@ Once started, the entire queue runs completely unattended—automatically handli
 - **Upload Button:** Directly builds and uploads that specific outfit to the active platform.
 - **Batch Upload All:** Sequentially builds and uploads every outfit marked with **"Include in batch"**. Prompts for SDK confirmation once at the start and runs the full multi-platform queue unattended, playing a completion chime when finished.
 
-### 6. Preferences & Settings
+### 6. Commissions: Building for Someone Else
+The **Commission** tab builds an avatar for a client without them ever sharing their VRChat login:
+1. **The client** opens **Tools > Synthos > Avatar Receiver** (the [Synthos Avatar Receiver](https://github.com/GRIMREAPER35487/Synthos-Avatar-Receiver) package, installed with this one). They pick an avatar on their account (or upload a placeholder) and a password, and send you the `.synrequest` file.
+2. **You** load the request, pick the outfit, the platforms they asked for and optionally a name, description, thumbnail and note, then click **Build for handoff**. Each platform goes through the normal SDK build and all your tools, with their avatar ID inside, and nothing is uploaded.
+3. **You send** the `.synavatar` file from `Handoff/<avatar>/<date>`. Only their password opens it, and they upload it themselves with the Avatar Receiver.
+
+If they forget the password, they make a new request for the same avatar and **Lock again for a new request** re-locks the same build without rebuilding. You both need the same Unity version.
+
+### 7. Preferences & Settings
 - **Reset to First Outfit:** Automatically resets the avatar in your scene to the first outfit after a batch upload finishes.
 - **Sound Notification:** Toggles the audio chime played when a batch upload completes.
 - **Link Android & iOS:** Keeps Android and iOS platform toggles synchronized so mobile configurations mirror each other.
