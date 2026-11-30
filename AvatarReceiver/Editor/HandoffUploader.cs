@@ -46,8 +46,20 @@ namespace Synthos.AvatarReceiver
         private static bool _stepRunning;
         private static double _loginWaitStart = -1;
 
+        private static readonly int MainThreadId = System.Threading.Thread.CurrentThread.ManagedThreadId;
+        private static volatile bool _changedPending;
+
         static HandoffUploader()
         {
+            // The SDK reports progress of large (multipart) uploads from a background thread. Anything
+            // touching Unity there (a window Repaint) throws inside the SDK's send and fails the upload,
+            // so those updates are only stored and announced from the main thread here
+            EditorApplication.update += () =>
+            {
+                if (!_changedPending) return;
+                _changedPending = false;
+                Changed?.Invoke();
+            };
             if (IsRunning)
             {
                 _resumeNotBefore = EditorApplication.timeSinceStartup + 2.0;
@@ -202,10 +214,12 @@ namespace Synthos.AvatarReceiver
                     Exception uploadError = null;
                     try
                     {
+                        float share = total > 0 ? 1f / total : 1f;
                         await VRCApi.UpdateAvatarBundle(job.avatarId, avatar, bundle, (s, p) =>
                         {
-                            float share = total > 0 ? 1f / total : 1f;
-                            SetStatus($"Uploading the {label} avatar: {s}", MessageType.Info, baseProgress + p * share);
+                            // Never let a progress report break the upload itself
+                            try { SetStatus($"Uploading the {label} avatar: {s}", MessageType.Info, baseProgress + p * share); }
+                            catch (Exception) { }
                         });
                     }
                     catch (Exception ex)
@@ -397,8 +411,9 @@ namespace Synthos.AvatarReceiver
         {
             Status = status;
             StatusType = type;
-            Progress = Mathf.Clamp01(progress);
-            Changed?.Invoke();
+            Progress = progress < 0f ? 0f : progress > 1f ? 1f : progress;
+            if (System.Threading.Thread.CurrentThread.ManagedThreadId == MainThreadId) Changed?.Invoke();
+            else _changedPending = true;
         }
     }
 }

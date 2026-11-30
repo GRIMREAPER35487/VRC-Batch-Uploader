@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Larger avatars never uploaded** - The cause of "Failed to upload file" every time. The SDK sends files that VRChat asks for in parts (anything but small ones) and reports their progress from a background thread. The receiver's progress update redrew its window right there, which Unity only allows on the main thread, so the error broke the SDK's send and the upload failed. Progress from a background thread is now only stored and shown on the next editor update, and a progress report can never break an upload.
 - **Trying again stopped at the thumbnail** - When an earlier try had already set the thumbnail, uploading the same image again stopped with "This file was already uploaded" before the avatar file was even checked. The same thumbnail counts as done now, and a thumbnail, name or description that can't be updated only warns in the console: the avatar itself is always uploaded.
 
 ## [1.3.0-beta.3] - 2026-11-30
