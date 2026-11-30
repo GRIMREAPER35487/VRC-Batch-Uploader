@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **Commission tab: build an avatar for someone else without their login** - The client makes a request file with the new Synthos Avatar Receiver (for an avatar on their account: a placeholder it uploads for them, or one of theirs) and a password only they know. Load the request, pick the outfit and the platforms they asked for, and optionally a name, description, thumbnail (resized to 800x600) and a note. **Build for handoff** builds each platform through the normal SDK build and all your build tools, with their avatar ID in the avatar, and nothing is uploaded. Your outfit keeps its own ID afterwards. The built files go to `Handoff/<avatar>/<date>` next to `Assets`, along with a `.synavatar` file locked for their request that only their password opens. They upload it themselves with the Avatar Receiver. **Lock again for a new request** locks the same build for a new request (for a forgotten password) without rebuilding, as long as it's for the same avatar. Avatar Compressor's size reports go into the summary as usual, and it never stops a handoff build to rebuild it.
-- Depends on the new **Synthos Avatar Receiver** package, which has the request and handoff formats.
+- Depends on the new **Synthos Avatar Receiver** package, which has the request and handoff formats. It lives in this repo's `AvatarReceiver/` folder, and each release builds both zips at the same version.
 
 ## [1.2.0] - 2026-11-29
 

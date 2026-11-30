@@ -1,0 +1,295 @@
+// Uploads an unlocked handoff to the client's avatar, one platform at a time, through the SDK's own
+// public upload calls (the same ones the SDK panel uses to re-upload an existing avatar).
+//
+// The SDK uploads for the active build target, so each platform needs a build target switch, and a
+// switch reloads every script. The job is kept in SessionState and picks up again after the reload.
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using UnityEditor;
+using UnityEngine;
+using VRC.Core;
+using VRC.SDKBase;
+using VRC.SDKBase.Editor.Api;
+
+namespace Synthos.AvatarReceiver
+{
+    [InitializeOnLoad]
+    public static class HandoffUploader
+    {
+        [Serializable]
+        private class Job
+        {
+            public string avatarId = "";
+            public string folder = "";
+            public string name = "";
+            public string description = "";
+            public bool hasThumbnail;
+            public bool infoDone;
+            public List<string> remaining = new List<string>();
+            public List<string> done = new List<string>();
+            public string initialPlatform = "";
+        }
+
+        private const string JobKey = "SynthosAvatarReceiver.Job";
+
+        public static string Status { get; private set; } = "";
+        public static MessageType StatusType { get; private set; } = MessageType.None;
+        public static float Progress { get; private set; }
+        public static bool IsRunning => !string.IsNullOrEmpty(SessionState.GetString(JobKey, ""));
+        public static event Action Changed;
+
+        private static double _resumeNotBefore;
+        private static bool _stepRunning;
+        private static double _loginWaitStart = -1;
+
+        static HandoffUploader()
+        {
+            if (IsRunning)
+            {
+                _resumeNotBefore = EditorApplication.timeSinceStartup + 2.0;
+                EditorApplication.update += Resume;
+            }
+        }
+
+        public static void Start(HandoffManifest manifest, string folder)
+        {
+            if (IsRunning) throw new InvalidOperationException("An upload is already running.");
+            var job = new Job
+            {
+                avatarId = manifest.avatarId,
+                folder = folder,
+                name = manifest.name,
+                description = manifest.description,
+                hasThumbnail = manifest.hasThumbnail,
+                initialPlatform = CurrentPlatform(),
+            };
+
+            // Current platform first, so a single-platform handoff never switches
+            var order = manifest.files.Select(f => f.platform).ToList();
+            string current = CurrentPlatform();
+            if (order.Remove(current)) order.Insert(0, current);
+            job.remaining = order;
+
+            Save(job);
+            SetStatus("Starting upload...", MessageType.Info, 0f);
+            _resumeNotBefore = 0;
+            EditorApplication.update -= Resume;
+            EditorApplication.update += Resume;
+        }
+
+        public static void Cancel()
+        {
+            SessionState.EraseString(JobKey);
+            EditorApplication.update -= Resume;
+            SetStatus("Upload cancelled. Platforms already uploaded stay uploaded.", MessageType.Warning, 0f);
+        }
+
+        private static void Resume()
+        {
+            if (_stepRunning) return;
+            if (EditorApplication.isCompiling || EditorApplication.isUpdating) return;
+            if (EditorApplication.timeSinceStartup < _resumeNotBefore) return;
+
+            var job = Load();
+            if (job == null)
+            {
+                EditorApplication.update -= Resume;
+                return;
+            }
+
+            if (!APIUser.IsLoggedIn)
+            {
+                if (_loginWaitStart < 0)
+                {
+                    _loginWaitStart = EditorApplication.timeSinceStartup;
+                    // The SDK restores its login when its panel is open
+                    EditorApplication.ExecuteMenuItem("VRChat SDK/Show Control Panel");
+                }
+                SetStatus("Waiting for the VRChat SDK login (keep the SDK panel open)...", MessageType.Info, Progress);
+                return;
+            }
+            _loginWaitStart = -1;
+
+            if (job.remaining.Count == 0)
+            {
+                Finish(job);
+                return;
+            }
+
+            string platform = job.remaining[0];
+            if (platform != CurrentPlatform())
+            {
+                SetStatus($"Switching to {HandoffPlatforms.Label(platform)}...", MessageType.Info, Progress);
+                if (!SwitchTo(platform, out string error))
+                {
+                    Fail(job, error);
+                    return;
+                }
+                // The switch reloads scripts; this domain may keep going if it doesn't
+                _resumeNotBefore = EditorApplication.timeSinceStartup + 3.0;
+                return;
+            }
+
+            _stepRunning = true;
+            _ = RunStep(job, platform);
+        }
+
+        private static async Task RunStep(Job job, string platform)
+        {
+            try
+            {
+                int total = job.done.Count + job.remaining.Count;
+                float baseProgress = total > 0 ? job.done.Count / (float)total : 0f;
+                string label = HandoffPlatforms.Label(platform);
+                string bundle = Path.Combine(job.folder, HandoffPlatforms.FileName(platform));
+                if (!File.Exists(bundle)) throw new FileNotFoundException($"The unlocked {label} file is gone. Open the handoff file again.");
+
+                SetStatus($"Checking the avatar ({label})...", MessageType.Info, baseProgress);
+                var avatar = await VRCApi.GetAvatar(job.avatarId, true);
+                if (avatar.AuthorId != APIUser.CurrentUser?.id)
+                    throw new InvalidOperationException("This avatar isn't on the account logged in to the SDK.");
+
+                await CheckCopyrightAgreement(job.avatarId, avatar);
+
+                if (!job.infoDone)
+                {
+                    bool changed = false;
+                    if (!string.IsNullOrWhiteSpace(job.name) && job.name != avatar.Name) { avatar.Name = job.name; changed = true; }
+                    if (!string.IsNullOrWhiteSpace(job.description) && job.description != avatar.Description) { avatar.Description = job.description; changed = true; }
+                    if (changed)
+                    {
+                        SetStatus("Updating the name and description...", MessageType.Info, baseProgress);
+                        avatar = await VRCApi.UpdateAvatarInfo(job.avatarId, avatar);
+                    }
+                    string thumb = Path.Combine(job.folder, HandoffManifest.ThumbnailName);
+                    if (job.hasThumbnail && File.Exists(thumb))
+                    {
+                        SetStatus("Uploading the thumbnail...", MessageType.Info, baseProgress);
+                        avatar = await VRCApi.UpdateAvatarImage(job.avatarId, avatar, thumb);
+                    }
+                    job.infoDone = true;
+                    Save(job);
+                }
+
+                SetStatus($"Uploading the {label} avatar...", MessageType.Info, baseProgress);
+                await VRCApi.UpdateAvatarBundle(job.avatarId, avatar, bundle, (s, p) =>
+                {
+                    float share = total > 0 ? 1f / total : 1f;
+                    SetStatus($"Uploading the {label} avatar: {s}", MessageType.Info, baseProgress + p * share);
+                });
+
+                Debug.Log($"[Synthos Avatar Receiver] Uploaded the {label} avatar to {job.avatarId}.");
+                job.remaining.RemoveAt(0);
+                job.done.Add(platform);
+                Save(job);
+            }
+            catch (Exception ex)
+            {
+                Fail(job, ex.Message);
+            }
+            finally
+            {
+                _stepRunning = false;
+            }
+        }
+
+        private static async Task CheckCopyrightAgreement(string avatarId, VRCAvatar avatar)
+        {
+            var temp = new GameObject("Synthos Avatar Receiver") { hideFlags = HideFlags.HideAndDontSave };
+            try
+            {
+                var pm = temp.AddComponent<PipelineManager>();
+                pm.blueprintId = avatarId;
+                await VRCCopyrightAgreement.CheckCopyrightAgreement(pm, avatar);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(temp);
+            }
+        }
+
+        private static void Finish(Job job)
+        {
+            SessionState.EraseString(JobKey);
+            EditorApplication.update -= Resume;
+            string platforms = string.Join(", ", job.done.Select(HandoffPlatforms.Label));
+            SetStatus($"Done: uploaded {platforms} to your avatar ({job.avatarId}). It shows up in-game after VRChat finishes processing it.",
+                MessageType.Info, 1f);
+            Debug.Log($"[Synthos Avatar Receiver] Handoff upload finished ({platforms}).");
+            if (!string.IsNullOrEmpty(job.initialPlatform) && job.initialPlatform != CurrentPlatform())
+                Debug.Log($"[Synthos Avatar Receiver] The build target is now {CurrentPlatform()}; switch back in Build Settings if you need {job.initialPlatform}.");
+        }
+
+        private static void Fail(Job job, string error)
+        {
+            SessionState.EraseString(JobKey);
+            EditorApplication.update -= Resume;
+            string done = job.done.Count > 0 ? $" Already uploaded: {string.Join(", ", job.done.Select(HandoffPlatforms.Label))}." : "";
+            SetStatus($"Upload stopped: {error}{done}", MessageType.Error, Progress);
+            Debug.LogError($"[Synthos Avatar Receiver] Upload stopped: {error}");
+        }
+
+        public static string CurrentPlatform()
+        {
+            switch (EditorUserBuildSettings.activeBuildTarget)
+            {
+                case BuildTarget.Android: return HandoffPlatforms.Android;
+                case BuildTarget.iOS: return HandoffPlatforms.IOS;
+                default: return HandoffPlatforms.Windows;
+            }
+        }
+
+        public static bool CanBuildFor(string platform)
+        {
+            Targets(platform, out var group, out var target);
+            return BuildPipeline.IsBuildTargetSupported(group, target);
+        }
+
+        private static void Targets(string platform, out BuildTargetGroup group, out BuildTarget target)
+        {
+            switch (platform)
+            {
+                case HandoffPlatforms.Android: group = BuildTargetGroup.Android; target = BuildTarget.Android; break;
+                case HandoffPlatforms.IOS: group = BuildTargetGroup.iOS; target = BuildTarget.iOS; break;
+                default: group = BuildTargetGroup.Standalone; target = BuildTarget.StandaloneWindows64; break;
+            }
+        }
+
+        private static bool SwitchTo(string platform, out string error)
+        {
+            Targets(platform, out var group, out var target);
+            if (!BuildPipeline.IsBuildTargetSupported(group, target))
+            {
+                error = $"{HandoffPlatforms.Label(platform)} build support isn't installed. Add it to this Unity version in Unity Hub (Installs > Add modules).";
+                return false;
+            }
+            if (!EditorUserBuildSettings.SwitchActiveBuildTarget(group, target) || EditorUserBuildSettings.activeBuildTarget != target)
+            {
+                error = $"Switching the build target to {HandoffPlatforms.Label(platform)} failed.";
+                return false;
+            }
+            error = null;
+            return true;
+        }
+
+        private static Job Load()
+        {
+            string json = SessionState.GetString(JobKey, "");
+            return string.IsNullOrEmpty(json) ? null : JsonUtility.FromJson<Job>(json);
+        }
+
+        private static void Save(Job job) => SessionState.SetString(JobKey, JsonUtility.ToJson(job));
+
+        private static void SetStatus(string status, MessageType type, float progress)
+        {
+            Status = status;
+            StatusType = type;
+            Progress = Mathf.Clamp01(progress);
+            Changed?.Invoke();
+        }
+    }
+}

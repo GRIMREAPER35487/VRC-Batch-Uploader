@@ -34,16 +34,31 @@ jobs:
           echo "PKG_NAME=$PKG_NAME" >> $GITHUB_OUTPUT
           echo "ZIP_NAME=${PKG_NAME}-${VERSION}.zip" >> $GITHUB_OUTPUT
           echo "TAG_NAME=${TAG_NAME}" >> $GITHUB_OUTPUT
+          echo "RECEIVER_ZIP_NAME=$(jq -r .name AvatarReceiver/package.json)-${VERSION}.zip" >> $GITHUB_OUTPUT
 
-      - name: Create release zip
+      # Both packages are released together with the same version, and the Batch Uploader
+      # requires at least that version of the Avatar Receiver (it uses its handoff formats).
+      - name: Set package versions
+        env:
+          VERSION: ${{ steps.version.outputs.VERSION }}
+        run: |
+          jq --arg v "$VERSION" '.version = $v' AvatarReceiver/package.json > tmp.json
+          mv tmp.json AvatarReceiver/package.json
+          jq --arg v "$VERSION" '.version = $v | .vpmDependencies["com.synthos.avatar-receiver"] = ">=" + $v' package.json > tmp.json
+          mv tmp.json package.json
+
+      - name: Create release zips
         run: |
           mkdir -p build
-          zip -r "build/${{ steps.version.outputs.ZIP_NAME }}" . -x ".git/*" ".github/*" "build/*" ".gitignore" "*.old" "*.old.meta"
+          zip -r "build/${{ steps.version.outputs.ZIP_NAME }}" . -x ".git/*" ".github/*" "build/*" "AvatarReceiver/*" ".gitignore" "*.old" "*.old.meta"
+          (cd AvatarReceiver && zip -r "../build/${{ steps.version.outputs.RECEIVER_ZIP_NAME }}" . -x "*.old" "*.old.meta")
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: build/${{ steps.version.outputs.ZIP_NAME }}
+          files: |
+            build/${{ steps.version.outputs.ZIP_NAME }}
+            build/${{ steps.version.outputs.RECEIVER_ZIP_NAME }}
           tag_name: ${{ steps.version.outputs.TAG_NAME }}
           generate_release_notes: true
           draft: false

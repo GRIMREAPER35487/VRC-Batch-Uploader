@@ -26,6 +26,6 @@
   },
   "vpmDependencies": {
     "com.vrchat.avatars": ">=3.5.0",
-    "com.synthos.avatar-receiver": ">=1.0.0-beta.1"
+    "com.synthos.avatar-receiver": ">=1.3.0-beta.1"
   }
 }

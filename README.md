@@ -101,7 +101,7 @@ Once started, the entire queue runs completely unattended—automatically handli
 
 ### 6. Commissions: Building for Someone Else
 The **Commission** tab builds an avatar for a client without them ever sharing their VRChat login:
-1. **The client** opens **Tools > Synthos > Avatar Receiver** (the [Synthos Avatar Receiver](https://github.com/GRIMREAPER35487/Synthos-Avatar-Receiver) package, installed with this one). They pick an avatar on their account (or upload a placeholder) and a password, and send you the `.synrequest` file.
+1. **The client** opens **Tools > Synthos > Avatar Receiver** (the Synthos Avatar Receiver package from this repo's `AvatarReceiver/` folder: clients install just that one from VCC, and makers get it with the Batch Uploader). They pick an avatar on their account (or upload a placeholder) and a password, and send you the `.synrequest` file.
 2. **You** load the request, pick the outfit, the platforms they asked for and optionally a name, description, thumbnail and note, then click **Build for handoff**. Each platform goes through the normal SDK build and all your tools, with their avatar ID inside, and nothing is uploaded.
 3. **You send** the `.synavatar` file from `Handoff/<avatar>/<date>`. Only their password opens it, and they upload it themselves with the Avatar Receiver.
 
