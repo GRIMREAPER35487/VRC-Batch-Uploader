@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0-beta.2] - 2026-11-30
+
+### Fixed
+
+- **Handoff builds broke VRCFury's PC/mobile parameter sync** - VRCFury's Mobile Sync saves the PC build's parameter layout under the avatar ID once the SDK reports an upload, and lines the Android/iOS parameters up with it so PC and mobile viewers see the same toggles. A handoff build never uploads, so the layout was never saved: the mobile builds showed "You have not uploaded the desktop version of this avatar yet" and were built with their own parameter order, so they could fail to sync with PC. Right after the PC handoff build, VRCFury's pending save now runs while the client's avatar ID is still on the avatar, and a handoff always builds PC before Android and iOS (it switches to PC first if needed). The log says when the layout was saved. Build again any handoff made with 1.3.0-beta.1 that has both PC and mobile.
+
 ## [1.3.0-beta.1] - 2026-11-29
 
 ### Added

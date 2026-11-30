@@ -279,9 +279,16 @@ namespace Synthos.BatchUploader
             _handoffMessage = "";
 
             var queue = new List<string>();
+            // PC always first: VRCFury lines up the mobile parameters with the PC build's (see
+            // SaveVrcFuryDesktopSync), so mobile has to come after it even if that costs a switch
             var order = new List<VRCPlatform> { VRCPlatform.Windows, VRCPlatform.Android, VRCPlatform.iOS };
             VRCPlatform current = GetCurrentPlatform();
-            if (order.Remove(current)) order.Insert(0, current);
+            if (current != VRCPlatform.Windows && !platforms.Contains(HandoffPlatforms.Windows))
+            {
+                // No PC build at all: start on the current mobile platform to save a switch
+                order.Remove(current);
+                order.Insert(0, current);
+            }
             foreach (var plat in order)
             {
                 if (platforms.Contains(ToHandoffPlatform(plat)))
@@ -332,6 +339,10 @@ namespace Synthos.BatchUploader
                 string bundle = await builder.Build(avatarRoot);
                 if (string.IsNullOrEmpty(bundle) || !File.Exists(bundle))
                     throw new Exception("The SDK build didn't produce a file.");
+
+                // While the client's ID is still on the avatar, so it's saved under their ID
+                if (platform == VRCPlatform.Windows)
+                    SaveVrcFuryDesktopSync(avatarId);
 
                 string plat = ToHandoffPlatform(platform);
                 File.Copy(bundle, Path.Combine(job.folder, HandoffPlatforms.FileName(plat)), true);
@@ -457,6 +468,45 @@ namespace Synthos.BatchUploader
                 case VRCPlatform.iOS: return HandoffPlatforms.IOS;
                 default: return HandoffPlatforms.Windows;
             }
+        }
+
+        /// <summary>
+        /// VRCFury's Mobile Sync: on a PC build it records the parameter layout and saves it under the
+        /// avatar ID once the SDK reports an upload, and Android/iOS builds of that ID line their
+        /// parameters up with it so PC and mobile viewers sync. A handoff build never uploads, so its
+        /// save never runs: this runs VRCFury's pending save right after the PC build instead. Found by
+        /// name, so without VRCFury (or if it changes) it only logs.
+        /// </summary>
+        private static void SaveVrcFuryDesktopSync(string avatarId)
+        {
+            var hook = AppDomain.CurrentDomain.GetAssemblies()
+                .Select(a => a.GetType("VF.Hooks.WhenBlueprintIdReadyHook", false))
+                .FirstOrDefault(t => t != null);
+            if (hook == null) return; // no VRCFury
+
+            var field = hook.GetField("callbacks", BindingFlags.NonPublic | BindingFlags.Static);
+            if (!(field?.GetValue(null) is List<Action> callbacks))
+            {
+                Debug.LogWarning("[OutfitBatchUploader] Handoff: couldn't save VRCFury's PC parameter layout (this VRCFury version " +
+                                 "works differently). If the client also gets Android/iOS, its parameters may not sync with PC.");
+                return;
+            }
+
+            var pending = callbacks.ToList();
+            callbacks.Clear();
+            int ran = 0;
+            foreach (var c in pending)
+            {
+                try { c(); ran++; }
+                catch (Exception ex) { Debug.LogWarning($"[OutfitBatchUploader] Handoff: a VRCFury after-upload step failed: {ex.Message}"); }
+            }
+
+            string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            string saved = Path.Combine(localAppData, "VRCFury", "DesktopSyncData", avatarId + ".json");
+            if (File.Exists(saved))
+                Debug.Log($"[OutfitBatchUploader] Handoff: saved VRCFury's PC parameter layout for {avatarId}, so the mobile builds sync with PC.");
+            else if (ran > 0)
+                Debug.LogWarning($"[OutfitBatchUploader] Handoff: ran VRCFury's after-upload steps but found no PC parameter layout for {avatarId}.");
         }
 
         /// <summary>The SDK's build type (Publish while building for handoff, like an upload). Found by
