@@ -7,7 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.3.0-beta.5] - 2026-11-30
 
-No changes to the Batch Uploader. Released with the Avatar Receiver's fix for switching back to the starting platform after an upload.
+### Added
+
+- **Copy guide link** in the Commission tab, so you can send new clients the step-by-step guide for setting up and using the Avatar Receiver.
+
+Also released with the Avatar Receiver's fix for switching back to the starting platform after an upload.
 
 ## [1.3.0-beta.4] - 2026-11-30
 

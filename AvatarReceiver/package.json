@@ -5,6 +5,8 @@
   "type": "avatar",
   "unity": "2022.3",
   "description": "Get a commissioned avatar without sharing your VRChat login: request it for an avatar on your account with a password, then upload the locked file your maker sends back. Makers build it with the Synthos Batch Uploader.",
+  "documentationUrl": "https://grimreaper35487.github.io/Synthos-VRC-Packages/receiver/",
+  "changelogUrl": "https://github.com/GRIMREAPER35487/VRC-Batch-Uploader/blob/main/AvatarReceiver/CHANGELOG.md",
   "author": {
     "name": "Synthos",
     "url": "https://github.com/GRIMREAPER35487/VRC-Batch-Uploader"

@@ -11,6 +11,9 @@
 [![GitHub Downloads (latest)](https://img.shields.io/github/downloads-pre/GRIMREAPER35487/VRC-Batch-Uploader/latest/total?label=downloads%40latest)](https://github.com/GRIMREAPER35487/VRC-Batch-Uploader/releases)
 [![GitHub Downloads (total)](https://img.shields.io/github/downloads/GRIMREAPER35487/VRC-Batch-Uploader/total?label=downloads%40total)](https://github.com/GRIMREAPER35487/VRC-Batch-Uploader/releases)
 
+> [!TIP]
+> **Here to upload an avatar someone made for you?** You don't need this tool. Follow the [client guide](https://grimreaper35487.github.io/Synthos-VRC-Packages/receiver/) instead.
+
 > [!WARNING]
 > **Safety & Backup Advisory:** While the batch uploader is built to be non-destructive by staging material and blendshape overrides in memory and reverting them post-upload, batch operations involve automated platform switching, scene tag updates, and VRChat SDK build calls. Always ensure your avatar project and scene are **backed up or committed to version control (Git)** before running large batch uploads.
 
@@ -101,6 +104,8 @@ Once started, the entire queue runs completely unattended—automatically handli
 
 ### 6. Commissions: Building for Someone Else
 The **Commission** tab lets you build an avatar for a client without needing their VRChat login.
+
+> **Getting a commission as a client?** Follow the [step-by-step client guide](https://grimreaper35487.github.io/Synthos-VRC-Packages/receiver/). Makers can send that link to clients with **Copy guide link** in the Commission tab.
 
 1. Your client installs the Synthos Avatar Receiver from VCC and opens **Tools > Synthos > Avatar Receiver**. They pick an avatar on their account (or upload a placeholder), set a password, and send you the `.synrequest` file. You get the Receiver automatically with the Batch Uploader.
 2. Load their request, pick the outfit and the platforms they asked for, and add a name, description, thumbnail or note if you want. Then click **Build for handoff**. It runs the normal SDK build with all your tools and their avatar ID, but doesn't upload anything.

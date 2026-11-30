@@ -73,6 +73,18 @@ namespace Synthos.BatchUploader
                 "Only their password opens it, and they upload it themselves.",
                 MessageType.None);
 
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                EditorGUILayout.LabelField("New client? Send them the setup guide.", EditorStyles.wordWrappedMiniLabel);
+                if (GUILayout.Button(new GUIContent("Copy guide link", ReceiverPaths.GuideUrl), GUILayout.Width(110)))
+                {
+                    EditorGUIUtility.systemCopyBuffer = ReceiverPaths.GuideUrl;
+                    ShowNotification(new GUIContent("Guide link copied"));
+                }
+                if (GUILayout.Button("Open", GUILayout.Width(50)))
+                    DeferHandoffAction(() => Application.OpenURL(ReceiverPaths.GuideUrl));
+            }
+
             using (new EditorGUI.DisabledScope(_isBatchUploading))
             {
                 // ---- Request ----

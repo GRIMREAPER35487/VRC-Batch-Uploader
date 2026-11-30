@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.3.0-beta.5] - 2026-11-30
 
+### Added
+
+- A step-by-step guide for clients at https://grimreaper35487.github.io/Synthos-VRC-Packages/receiver/, starting from installing the Creator Companion. The **Help** button in the window opens it.
+
 ### Changed
 
 - The window text, status messages and README are reworded to be shorter and plainer.

@@ -121,5 +121,8 @@ namespace Synthos.AvatarReceiver
         public static string WorkFolder => Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Library", "SynthosAvatarReceiver"));
 
         public const string AssetFolder = "Assets/SynthosAvatarReceiver";
+
+        /// <summary>The step-by-step guide for clients, on the Synthos package listing site.</summary>
+        public const string GuideUrl = "https://grimreaper35487.github.io/Synthos-VRC-Packages/receiver/";
     }
 }

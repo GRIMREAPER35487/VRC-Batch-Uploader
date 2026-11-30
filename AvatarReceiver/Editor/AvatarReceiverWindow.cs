@@ -119,6 +119,8 @@ namespace Synthos.AvatarReceiver
                 }
                 if (GUILayout.Button("SDK panel", GUILayout.Width(80)))
                     EditorApplication.delayCall += () => EditorApplication.ExecuteMenuItem("VRChat SDK/Show Control Panel");
+                if (GUILayout.Button(new GUIContent("Help", "Open the step-by-step guide in your browser"), GUILayout.Width(50)))
+                    EditorApplication.delayCall += () => Application.OpenURL(ReceiverPaths.GuideUrl);
             }
         }
 
