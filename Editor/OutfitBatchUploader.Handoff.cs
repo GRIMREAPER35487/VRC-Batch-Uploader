@@ -81,7 +81,7 @@ namespace Synthos.BatchUploader
                 {
                     EditorGUILayout.TextField(_handoffRequestPath);
                     if (GUILayout.Button("Load request...", GUILayout.Width(110)))
-                        LoadHandoffRequest();
+                        DeferHandoffAction(LoadHandoffRequest);
                 }
 
                 if (_handoffRequest != null)
@@ -150,7 +150,10 @@ namespace Synthos.BatchUploader
                     using (new EditorGUI.DisabledScope(problem != null))
                     {
                         if (GUILayout.Button($"Build for handoff ({plats.Count} platform{(plats.Count == 1 ? "" : "s")})", GUILayout.Height(30)))
-                            _ = StartHandoffAsync(outfits[_handoffOutfitIndex], plats);
+                        {
+                            var outfit = outfits[_handoffOutfitIndex];
+                            DeferHandoffAction(() => _ = StartHandoffAsync(outfit, plats));
+                        }
                     }
                 }
 
@@ -163,10 +166,10 @@ namespace Synthos.BatchUploader
                     EditorGUILayout.LabelField(last, EditorStyles.wordWrappedMiniLabel);
                     using (new EditorGUILayout.HorizontalScope())
                     {
-                        if (GUILayout.Button("Show in Explorer")) EditorUtility.RevealInFinder(last);
+                        if (GUILayout.Button("Show in Explorer")) DeferHandoffAction(() => EditorUtility.RevealInFinder(last));
                         if (GUILayout.Button(new GUIContent("Lock again for a new request...",
                                 "For a forgotten password: locks the same built files for their new request, no rebuild.")))
-                            RelockHandoff(last);
+                            DeferHandoffAction(() => RelockHandoff(last));
                     }
                 }
             }
@@ -175,6 +178,18 @@ namespace Synthos.BatchUploader
 
             DrawSeparator();
             DrawHandoffProgress();
+        }
+
+        /// <summary>Runs a Commission tab action after this GUI pass: file pickers, dialogs and state changes
+        /// in the middle of OnGUI break Unity's layout and stop the window drawing.</summary>
+        private void DeferHandoffAction(Action action)
+        {
+            EditorApplication.delayCall += () =>
+            {
+                if (this == null) return;
+                action();
+                Repaint();
+            };
         }
 
         private bool HandoffPlatformToggle(string label, string platform, bool value)

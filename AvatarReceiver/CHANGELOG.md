@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0-beta.3] - 2026-11-30
+
+### Fixed
+
+- **The window could break and stop drawing** - Its buttons opened file pickers, progress bars and dialogs, and changed what the window shows, in the middle of drawing it. Unity's layout broke and the window stopped drawing until it was reopened. Button actions now run right after the window is drawn.
+- **A failed upload could no longer be tried again** - The build target switch between platforms reloads scripts, which reset the window, so the unlocked file was gone and had to be opened and unlocked again. The window now keeps the opened file, the tab and the request settings across reloads, checks the unlocked files against their checksums again, and **Upload to my avatar** is ready to try again.
+
 ## [1.3.0-beta.2] - 2026-11-30
 
 No changes to the receiver. Released with the Batch Uploader's fix for VRCFury's PC/mobile parameter sync in handoff builds.

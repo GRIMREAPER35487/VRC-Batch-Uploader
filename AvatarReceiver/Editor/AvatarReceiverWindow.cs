@@ -25,26 +25,26 @@ namespace Synthos.AvatarReceiver
     {
         private enum Page { Request, Upload }
 
-        private Page _page;
+        [SerializeField] private Page _page;
         private Vector2 _scroll;
 
         // Request
-        private string _avatarId = "";
-        private string _avatarName = "";
-        private string _placeholderName = BlankAvatar.DefaultName;
+        [SerializeField] private string _avatarId = "";
+        [SerializeField] private string _avatarName = "";
+        [SerializeField] private string _placeholderName = BlankAvatar.DefaultName;
         private List<VRCAvatar> _myAvatars;
         private int _myAvatarIndex = -1;
-        private bool _wantPC = true, _wantAndroid, _wantIOS;
+        [SerializeField] private bool _wantPC = true, _wantAndroid, _wantIOS;
         private string _password = "", _passwordConfirm = "";
         private bool _busy;
         private string _requestStatus = "";
         private MessageType _requestStatusType = MessageType.None;
 
         // Upload
-        private string _handoffPath = "";
+        [SerializeField] private string _handoffPath = "";
         private string _unlockPassword = "";
         private HandoffManifest _manifest;
-        private string _unlockedFolder = "";
+        [SerializeField] private string _unlockedFolder = "";
         private string _ownerCheck = "";
         private bool _ownerOk;
         private string _uploadStatus = "";
@@ -57,7 +57,37 @@ namespace Synthos.AvatarReceiver
             w.minSize = new Vector2(420, 480);
         }
 
-        private void OnEnable() => HandoffUploader.Changed += Repaint;
+        private void OnEnable()
+        {
+            HandoffUploader.Changed += Repaint;
+            // A build target switch reloads scripts and resets everything not serialized:
+            // bring back the unlocked handoff so a failed upload can simply be tried again
+            if (_manifest == null && !string.IsNullOrEmpty(_unlockedFolder) && Directory.Exists(_unlockedFolder))
+            {
+                try
+                {
+                    _manifest = HandoffPackage.LoadUnlocked(_unlockedFolder);
+                    string id = _manifest.avatarId;
+                    Defer(() => _ = CheckOwner(id));
+                }
+                catch (Exception) { _manifest = null; }
+            }
+        }
+
+        /// <summary>
+        /// Runs a button's action after this GUI pass. Dialogs, file pickers and anything that changes
+        /// what the window draws must not happen in the middle of OnGUI, or Unity's layout breaks and
+        /// the window stops drawing.
+        /// </summary>
+        private void Defer(Action action)
+        {
+            EditorApplication.delayCall += () =>
+            {
+                if (this == null) return;
+                action();
+                Repaint();
+            };
+        }
         private void OnDisable() => HandoffUploader.Changed -= Repaint;
 
         private void OnGUI()
@@ -88,7 +118,7 @@ namespace Synthos.AvatarReceiver
                     EditorGUILayout.LabelField("Not logged in. Log in with the VRChat SDK panel.", EditorStyles.wordWrappedLabel);
                 }
                 if (GUILayout.Button("SDK panel", GUILayout.Width(80)))
-                    EditorApplication.ExecuteMenuItem("VRChat SDK/Show Control Panel");
+                    EditorApplication.delayCall += () => EditorApplication.ExecuteMenuItem("VRChat SDK/Show Control Panel");
             }
         }
 
@@ -112,7 +142,7 @@ namespace Synthos.AvatarReceiver
                         EditorStyles.wordWrappedMiniLabel);
                     _placeholderName = EditorGUILayout.TextField("Name", _placeholderName);
                     if (GUILayout.Button("Upload placeholder avatar"))
-                        _ = UploadPlaceholder();
+                        Defer(() => _ = UploadPlaceholder());
                 }
 
                 using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
@@ -126,13 +156,17 @@ namespace Synthos.AvatarReceiver
                             int picked = EditorGUILayout.Popup(_myAvatarIndex, names);
                             if (picked != _myAvatarIndex && picked >= 0)
                             {
-                                _myAvatarIndex = picked;
-                                _avatarId = _myAvatars[picked].ID;
-                                _avatarName = _myAvatars[picked].Name;
+                                var chosen = _myAvatars[picked];
+                                Defer(() =>
+                                {
+                                    _myAvatarIndex = picked;
+                                    _avatarId = chosen.ID;
+                                    _avatarName = chosen.Name;
+                                });
                             }
                         }
                         if (GUILayout.Button(_myAvatars == null ? "Load my avatars" : "Reload", GUILayout.Width(_myAvatars == null ? 120 : 60)))
-                            _ = LoadMyAvatars();
+                            Defer(() => _ = LoadMyAvatars());
                     }
                 }
             }
@@ -164,7 +198,7 @@ namespace Synthos.AvatarReceiver
             using (new EditorGUI.DisabledScope(_busy || problem != null))
             {
                 if (GUILayout.Button("Save request file...", GUILayout.Height(28)))
-                    SaveRequest();
+                    Defer(SaveRequest);
             }
 
             if (!string.IsNullOrEmpty(_requestStatus))
@@ -294,13 +328,16 @@ namespace Synthos.AvatarReceiver
                     EditorGUILayout.TextField("Handoff file", _handoffPath);
                     if (GUILayout.Button("Choose...", GUILayout.Width(80)))
                     {
-                        string p = EditorUtility.OpenFilePanel("Open handoff file", "", HandoffManifest.Extension);
-                        if (!string.IsNullOrEmpty(p))
+                        Defer(() =>
                         {
-                            _handoffPath = p;
-                            _manifest = null;
-                            _uploadStatus = "";
-                        }
+                            string p = EditorUtility.OpenFilePanel("Open handoff file", "", HandoffManifest.Extension);
+                            if (!string.IsNullOrEmpty(p))
+                            {
+                                _handoffPath = p;
+                                _manifest = null;
+                                _uploadStatus = "";
+                            }
+                        });
                     }
                 }
                 _unlockPassword = EditorGUILayout.PasswordField("Password", _unlockPassword);
@@ -308,7 +345,7 @@ namespace Synthos.AvatarReceiver
                 using (new EditorGUI.DisabledScope(string.IsNullOrEmpty(_handoffPath) || string.IsNullOrEmpty(_unlockPassword)))
                 {
                     if (GUILayout.Button("Unlock", GUILayout.Height(24)))
-                        Unlock();
+                        Defer(Unlock);
                 }
             }
 
@@ -342,8 +379,14 @@ namespace Synthos.AvatarReceiver
                 {
                     if (GUILayout.Button("Upload to my avatar", GUILayout.Height(30)))
                     {
-                        _uploadStatus = "";
-                        HandoffUploader.Start(_manifest, _unlockedFolder);
+                        var manifest = _manifest;
+                        string folder = _unlockedFolder;
+                        Defer(() =>
+                        {
+                            _uploadStatus = "";
+                            try { HandoffUploader.Start(manifest, folder); }
+                            catch (Exception ex) { _uploadStatus = ex.Message; _uploadStatusType = MessageType.Error; }
+                        });
                     }
                 }
             }
@@ -354,7 +397,7 @@ namespace Synthos.AvatarReceiver
                 var r = EditorGUILayout.GetControlRect(GUILayout.Height(20));
                 EditorGUI.ProgressBar(r, HandoffUploader.Progress, running ? "Uploading..." : "");
                 EditorGUILayout.HelpBox(HandoffUploader.Status, HandoffUploader.StatusType == MessageType.None ? MessageType.Info : HandoffUploader.StatusType);
-                if (running && GUILayout.Button("Cancel")) HandoffUploader.Cancel();
+                if (running && GUILayout.Button("Cancel")) Defer(HandoffUploader.Cancel);
             }
 
             if (!string.IsNullOrEmpty(_uploadStatus))

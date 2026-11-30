@@ -222,6 +222,14 @@ namespace Synthos.AvatarReceiver
                 if (File.Exists(zipPath)) File.Delete(zipPath);
             }
 
+            return LoadUnlocked(folder);
+        }
+
+        /// <summary>
+        /// Reads an already unlocked handoff folder and checks every file against its manifest again.
+        /// </summary>
+        public static HandoffManifest LoadUnlocked(string folder)
+        {
             string manifestPath = Path.Combine(folder, HandoffManifest.ManifestName);
             if (!File.Exists(manifestPath)) throw new InvalidDataException("The handoff file has no manifest.");
             var manifest = JsonUtility.FromJson<HandoffManifest>(File.ReadAllText(manifestPath));
