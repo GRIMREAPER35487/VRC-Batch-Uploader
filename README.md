@@ -100,12 +100,13 @@ Once started, the entire queue runs completely unattended—automatically handli
 - **Batch Upload All:** Sequentially builds and uploads every outfit marked with **"Include in batch"**. Prompts for SDK confirmation once at the start and runs the full multi-platform queue unattended, playing a completion chime when finished.
 
 ### 6. Commissions: Building for Someone Else
-The **Commission** tab builds an avatar for a client without them ever sharing their VRChat login:
-1. **The client** opens **Tools > Synthos > Avatar Receiver** (the Synthos Avatar Receiver package from this repo's `AvatarReceiver/` folder: clients install just that one from VCC, and makers get it with the Batch Uploader). They pick an avatar on their account (or upload a placeholder) and a password, and send you the `.synrequest` file.
-2. **You** load the request, pick the outfit, the platforms they asked for and optionally a name, description, thumbnail and note, then click **Build for handoff**. Each platform goes through the normal SDK build and all your tools, with their avatar ID inside, and nothing is uploaded.
-3. **You send** the `.synavatar` file from `Handoff/<avatar>/<date>`. Only their password opens it, and they upload it themselves with the Avatar Receiver.
+The **Commission** tab lets you build an avatar for a client without needing their VRChat login.
 
-If they forget the password, they make a new request for the same avatar and **Lock again for a new request** re-locks the same build without rebuilding. You both need the same Unity version.
+1. Your client installs the Synthos Avatar Receiver from VCC and opens **Tools > Synthos > Avatar Receiver**. They pick an avatar on their account (or upload a placeholder), set a password, and send you the `.synrequest` file. You get the Receiver automatically with the Batch Uploader.
+2. Load their request, pick the outfit and the platforms they asked for, and add a name, description, thumbnail or note if you want. Then click **Build for handoff**. It runs the normal SDK build with all your tools and their avatar ID, but doesn't upload anything.
+3. Send them the `.synavatar` file from `Handoff/<avatar>/<date>`. Only their password opens it, and they upload it themselves with the Receiver.
+
+If they forget the password, they can send you a new request for the same avatar and you can use **Lock again for a new request**, which skips the rebuild. You'll both need to be on the same Unity version.
 
 ### 7. Preferences & Settings
 - **Reset to First Outfit:** Automatically resets the avatar in your scene to the first outfit after a batch upload finishes.

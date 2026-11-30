@@ -1,47 +1,41 @@
 # Synthos Avatar Receiver
 
-Get a commissioned avatar without sharing your VRChat login.
+Lets you get a commissioned avatar without giving your maker your VRChat login.
 
-Your maker builds the avatar for an avatar ID on **your** account and sends you a locked file. You open it with a password only you know and upload it yourself, from your own Unity project, through the VRChat SDK's normal upload calls. Nobody ever needs your login.
+You send your maker a request file, they build the avatar for you and send back a locked file, and you upload it from your own Unity project with a password only you know. Makers use the Commission tab in the [Synthos Batch Uploader](https://github.com/GRIMREAPER35487/VRC-Batch-Uploader). If you're the client, this is the only package you need.
 
-Makers build handoff files with the **Commission** tab of the [Synthos Batch Uploader](https://github.com/GRIMREAPER35487/VRC-Batch-Uploader). Both packages live in that repo and are released together at the same version. Clients only need this one.
+## Before you start
 
-## What you need
+- Make a VRChat avatar project in VCC. An empty one is fine.
+- Use the same Unity version as your maker. The window will tell you if they don't match.
+- If you want Quest/Android or iOS, add Android or iOS build support to that Unity version in Unity Hub. PC doesn't need anything extra.
+- Add this package in VCC and open it from **Tools > Synthos > Avatar Receiver**.
 
-- VCC with a VRChat avatar project. It can be a brand-new, empty one.
-- The same Unity version as your maker (for example both on Unity 6). The window tells you if they don't match.
-- Build support in Unity Hub for every platform you want: Android for Quest and Android, iOS for iOS. PC needs nothing extra.
-- This package. Add it in VCC, then open **Tools > Synthos > Avatar Receiver**.
+## Making a request
 
-## 1. Request an avatar
-
-1. Log in with the VRChat SDK panel (**VRChat SDK > Show Control Panel**).
-2. Pick the avatar it goes on:
-   - **Upload placeholder avatar** (recommended): uploads a small private cube avatar with the SDK's normal upload. The finished avatar replaces it.
-   - **Or one of your avatars:** the finished avatar replaces whatever is on it now.
+1. Open the VRChat SDK panel and log in.
+2. Choose which avatar it'll go on. The easiest way is **Upload placeholder avatar**, which uploads a small private cube. You can also pick one of your existing avatars, but it gets replaced.
 3. Tick the platforms you want.
-4. Pick a password of at least 8 characters. It isn't saved anywhere and isn't in the request file.
-5. **Save request file...** and send the `.synrequest` file to your maker. It holds the avatar ID, your display name, the platforms and a public key, but no password and nothing to log in with.
+4. Set a password (8 characters or more). It isn't saved anywhere, so don't forget it.
+5. Click **Save request file...** and send the `.synrequest` file to your maker. It only has the avatar ID, your display name, the platforms and a public key in it. No password or login.
 
-## 2. Upload what you got
+## Uploading the avatar
 
-1. Your maker sends back a `.synavatar` file.
-2. On the **Upload** tab, choose the file, type your password and click **Unlock**. The window shows what's inside and checks the avatar is on your account.
-3. Click **Upload to my avatar**. It uploads each platform in turn and switches the build target between them, which reloads scripts. It carries on by itself, so keep the SDK panel open.
+1. Your maker sends you a `.synavatar` file.
+2. Go to the **Upload** tab, choose the file, type your password and click **Unlock**. You'll see what's in it and whether the avatar is on your account.
+3. Click **Upload to my avatar** and leave the SDK panel open. If there's more than one platform, Unity switches between them and reloads a few times. That's normal, and it carries on by itself. When it's done it switches back to the platform you started on.
 
-## If you forget the password
+## Forgot your password?
 
-Make a new request for the **same avatar** (pick it under "one of your avatars") with a new password and send it to your maker. They can lock the same build again in seconds without rebuilding.
+Make a new request with a new password, pick the same avatar from your list, and send it to your maker. They can lock the same build again without rebuilding it.
 
-## How it's locked
+## How the locking works
 
-- **The key:** your password and a random salt go through PBKDF2-SHA256 (310,000 rounds) to make an X25519 key pair. Only the public half is in the request.
-- **The file:** the maker's Batch Uploader locks it with AES-256 using a key from X25519 + HKDF-SHA256, and an HMAC-SHA256 over the whole file. A wrong password or a damaged file is refused before anything is unlocked.
-- **If files leak:** anyone with both the request and the handoff file still can't open it without the password.
+Your password is turned into a key pair (PBKDF2-SHA256 with 310,000 rounds, then X25519), and only the public half goes in the request. The maker's file is encrypted with AES-256 using a key from X25519 + HKDF-SHA256, with an HMAC-SHA256 check over the whole file, so a wrong password or a damaged file is rejected before anything is unlocked. Someone with both files still can't open them without the password.
 
-The built avatar files themselves are what VRChat stores and serves, the same as any upload.
+Once uploaded, the avatar is stored by VRChat like any other upload.
 
-## Rules worth knowing
+## Good to know
 
-- **Licenses:** whoever uploads guarantees they have the rights to everything in the avatar (VRChat Terms of Service, section 8.4). If the base or assets are licensed per person, for example a Booth base, you may need your own license.
-- **No modified SDK:** the package only uses the VRChat SDK's public functions (`VRCApi`, the copyright agreement, and the normal Build & Upload for the placeholder), with no changes to the SDK.
+- Whoever uploads an avatar is the one telling VRChat they have the rights to everything in it (section 8.4 of VRChat's Terms of Service). If a base or asset is licensed per person, like a lot of Booth bases, you might need your own copy.
+- Nothing in the VRChat SDK is modified. The package only uses the SDK's normal public functions.
