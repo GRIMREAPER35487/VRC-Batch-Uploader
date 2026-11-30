@@ -12,11 +12,11 @@
 [![GitHub Downloads (total)](https://img.shields.io/github/downloads/GRIMREAPER35487/VRC-Batch-Uploader/total?label=downloads%40total)](https://github.com/GRIMREAPER35487/VRC-Batch-Uploader/releases)
 
 > [!TIP]
-> **Commissions without sharing logins.** You can build an avatar for a client and send them one locked file, which they upload to their own account with their own password. No more asking clients for their VRChat login. See [Commissions](#6-commissions-building-for-someone-else).
->
 > **Someone is making you an avatar, and sent you here?** You don't need this tool. You need the free **Synthos Avatar Receiver**, and this guide walks you through everything from scratch:
 >
 > ### >>> [Client guide: getting a commissioned avatar](https://grimreaper35487.github.io/Synthos-VRC-Packages/receiver/)
+>
+> **Making avatars for clients?** See [Commissions](#6-commissions-building-for-someone-else).
 
 > [!WARNING]
 > **Safety & Backup Advisory:** While the batch uploader is built to be non-destructive by staging material and blendshape overrides in memory and reverting them post-upload, batch operations involve automated platform switching, scene tag updates, and VRChat SDK build calls. Always ensure your avatar project and scene are **backed up or committed to version control (Git)** before running large batch uploads.
@@ -41,7 +41,11 @@ Automates tag switching, blueprint ID assignment, per-outfit blendshape offsets,
 > - **Public and private editions:** a public version with a few things stripped out and a private one with everything.
 > - **Quest-friendly versions:** an entry with heavy extras removed and mobile materials swapped in, uploaded only to Android and iOS.
 > - **Base-only uploads:** an empty entry for a version with no outfit at all.
-> - **Commissions:** build any entry for a client's own avatar ID with the [Commission tab](#6-commissions-building-for-someone-else).
+> - **Commissions:** build any entry for a client's own avatar (see below).
+>
+> **Commissions without sharing logins**
+>
+> You can build an avatar for a client and send them one locked file, which they upload to their own account with their own password. No more asking clients for their VRChat login. See [Commissions](#6-commissions-building-for-someone-else).
 >
 > **One base avatar for everything**
 >
