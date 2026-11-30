@@ -175,12 +175,42 @@ namespace Synthos.AvatarReceiver
                     Save(job);
                 }
 
-                SetStatus($"Uploading the {label} avatar...", MessageType.Info, baseProgress);
-                await VRCApi.UpdateAvatarBundle(job.avatarId, avatar, bundle, (s, p) =>
+                string md5 = Md5Base64(bundle);
+                if (await IsAttached(job.avatarId, platform, md5))
                 {
-                    float share = total > 0 ? 1f / total : 1f;
-                    SetStatus($"Uploading the {label} avatar: {s}", MessageType.Info, baseProgress + p * share);
-                });
+                    Debug.Log($"[Synthos Avatar Receiver] The {label} avatar is already on {job.avatarId}.");
+                }
+                else
+                {
+                    SetStatus($"Uploading the {label} avatar...", MessageType.Info, baseProgress);
+                    Exception uploadError = null;
+                    try
+                    {
+                        await VRCApi.UpdateAvatarBundle(job.avatarId, avatar, bundle, (s, p) =>
+                        {
+                            float share = total > 0 ? 1f / total : 1f;
+                            SetStatus($"Uploading the {label} avatar: {s}", MessageType.Info, baseProgress + p * share);
+                        });
+                    }
+                    catch (Exception ex)
+                    {
+                        // The file can reach VRChat even when the SDK reports a failure, and a retry then
+                        // stops at "already uploaded" before attaching it: checked below either way
+                        uploadError = ex;
+                        Debug.LogWarning($"[Synthos Avatar Receiver] The SDK reported a problem uploading the {label} avatar ({ex.Message}). Checking what reached VRChat...");
+                    }
+
+                    // The SDK can also give up without an error, so never take the upload's word for it
+                    if (!await IsAttached(job.avatarId, platform, md5))
+                    {
+                        SetStatus($"Attaching the {label} avatar...", MessageType.Info, baseProgress);
+                        if (!await AttachUploadedFile(job.avatarId, platform, md5))
+                            throw new InvalidOperationException(
+                                $"The {label} avatar didn't reach your avatar" +
+                                (uploadError != null ? $" ({uploadError.Message})" : "") +
+                                ". Click Upload to my avatar to try again.");
+                    }
+                }
 
                 Debug.Log($"[Synthos Avatar Receiver] Uploaded the {label} avatar to {job.avatarId}.");
                 job.remaining.RemoveAt(0);
@@ -195,6 +225,69 @@ namespace Synthos.AvatarReceiver
             {
                 _stepRunning = false;
             }
+        }
+
+        private static readonly System.Text.RegularExpressions.Regex FileUrl =
+            new System.Text.RegularExpressions.Regex(@"file/(file_[^/]+)/(\d+)");
+
+        /// <summary>
+        /// True when the avatar's current file for <paramref name="platform"/> is this exact file
+        /// (same MD5) and VRChat has finished storing it.
+        /// </summary>
+        private static async Task<bool> IsAttached(string avatarId, string platform, string md5)
+        {
+            var avatar = await VRCApi.GetAvatar(avatarId, true);
+            var m = FileUrl.Match(avatar.GetLatestAssetUrlForPlatform(platform) ?? "");
+            if (!m.Success) return false;
+            var file = await VRCApi.Get<VRCFile>("file/" + m.Groups[1].Value, forceRefresh: true);
+            int version = int.Parse(m.Groups[2].Value);
+            if (file.Versions == null || version <= 0 || version >= file.Versions.Count) return false;
+            var v = file.Versions[version];
+            return v != null && !v.Deleted && v.File?.MD5 == md5 && v.File?.Status == "complete";
+        }
+
+        /// <summary>
+        /// When VRChat has stored this file (same MD5, file and signature complete) but the avatar
+        /// doesn't point to it yet, points the avatar at it with the same request the SDK's
+        /// UpdateAvatarBundle ends with. A stored copy that never finished is removed, so the next
+        /// try uploads it fresh.
+        /// </summary>
+        private static async Task<bool> AttachUploadedFile(string avatarId, string platform, string md5)
+        {
+            var avatar = await VRCApi.GetAvatar(avatarId, true);
+            var m = FileUrl.Match(avatar.GetLatestAssetUrlForPlatform(platform) ?? "");
+            if (!m.Success) return false; // a new platform makes a new file each time: nothing to reuse
+            string fileId = m.Groups[1].Value;
+            var file = await VRCApi.Get<VRCFile>("file/" + fileId, forceRefresh: true);
+            int latest = file.GetLatestVersion();
+            if (latest <= 0) return false;
+            var v = file.Versions[latest];
+            if (v == null || v.Deleted || v.File?.MD5 != md5) return false;
+
+            if (v.File?.Status != "complete" || v.Signature?.Status != "complete")
+            {
+                Debug.LogWarning($"[Synthos Avatar Receiver] VRChat has an unfinished copy of this file (version {latest}); removing it so the next try uploads it again.");
+                await VRCApi.Delete($"file/{fileId}/{latest}");
+                return false;
+            }
+
+            var request = new Dictionary<string, object>
+            {
+                { "assetUrl", v.File.URL },
+                { "platform", platform },
+                { "unityVersion", VRC.Tools.UnityVersion.ToString() },
+                { "assetVersion", 1 },
+            };
+            await VRCApi.Put<Dictionary<string, object>, VRCAvatar>($"avatars/{avatarId}", request);
+            Debug.Log($"[Synthos Avatar Receiver] Attached the uploaded {HandoffPlatforms.Label(platform)} file (version {latest}) to {avatarId}.");
+            return await IsAttached(avatarId, platform, md5);
+        }
+
+        private static string Md5Base64(string path)
+        {
+            using (var md5 = System.Security.Cryptography.MD5.Create())
+            using (var s = File.OpenRead(path))
+                return Convert.ToBase64String(md5.ComputeHash(s));
         }
 
         private static async Task CheckCopyrightAgreement(string avatarId, VRCAvatar avatar)
