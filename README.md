@@ -26,16 +26,26 @@ A comprehensive Unity Editor workflow automation suite for VRChat avatar creator
 Automates tag switching, blueprint ID assignment, per-outfit blendshape offsets, per-slot material overrides, and seamless cross-platform batch uploads without manual intervention.
 
 > [!TIP]
-> **Beyond Outfits — Thinking in "Avatar Configurations":** While designed and named around outfits, each entry is fundamentally a modular **Avatar Configuration**. Because each entry independently controls GameObject hierarchy branches, a unique Blueprint ID, custom body blendshape offsets, and per-slot material overrides, you can use it for far more than clothing:
-> - **Hairstyle & Gear Loadouts:** Switch different hairstyles, hats, armor, weapons, or accessory combinations.
-> - **Body Proportion Presets:** Maintain different body variants (chibi, tall, petite, athletic) via captured blendshapes.
-> - **Colorway & Art Style Themes:** Swap full material palettes (dark/light themes, cel-shaded vs. realistic) without duplicating the base model.
-> - **Tiered Editions:** Build Public vs. Private avatar releases with different accessories enabled or stripped.
+> **Beyond outfits: each entry is really an avatar setup**
 >
-> **Single Base Avatar Workflow:**
-> Traditionally, managing multiple avatar editions meant duplicating models across scenes or maintaining separate Unity projects, requiring manual syncing whenever armatures, PhysBones, or animations were modified.
+> The tool is named around outfits, but an entry is just a child GameObject under your outfits container. Each one gets its own:
+> - **Objects:** everything under that entry is turned on for its build, and every other entry is turned off and tagged `EditorOnly`, so nothing from the others ends up in the upload.
+> - **Blueprint ID** for each platform, so it uploads as its own avatar.
+> - **Blendshape values** on the body, captured from the scene.
+> - **Material swaps** per mesh slot, with separate PC and Android/iOS materials.
 >
-> Synthos Batch Uploader lets you maintain a **single** base avatar for multiple outfits or variants. Changes made to the base mesh, armature, or animations automatically carry over to every setup. During a build, the tool iterates through each configured outfit, applies its blendshapes, material overrides, and Blueprint ID, and builds across PC, Android, and iOS in sequence.
+> That means you can use entries for a lot more than clothes:
+> - **Hair and accessory sets:** different hairstyles, hats, glasses, wings, tails, weapons or armor on the same body.
+> - **Body variants:** chibi, tall, petite or muscular versions, made with captured blendshapes instead of separate models.
+> - **Colorways and styles:** dark and light versions, seasonal palettes, or toon and realistic shading, all by swapping materials.
+> - **Public and private editions:** a public version with a few things stripped out and a private one with everything.
+> - **Quest-friendly versions:** an entry with heavy extras removed and mobile materials swapped in, uploaded only to Android and iOS.
+> - **Base-only uploads:** an empty entry for a version with no outfit at all.
+> - **Commissions:** build any entry for a client's own avatar ID with the [Commission tab](#6-commissions-building-for-someone-else).
+>
+> **One base avatar for everything**
+>
+> Without this, keeping several versions of an avatar usually means duplicating it in the scene or keeping separate projects, and fixing the same armature, PhysBone or animation change in every copy. Here you keep one base avatar. Anything you change on the base mesh, armature or animations is in every entry automatically. When you build, the tool goes through each entry, applies its objects, blendshapes, materials and Blueprint ID, and builds it for every platform you ticked.
 
 ## Built for Speed: Smart Platform Grouping
 
@@ -108,20 +118,42 @@ Once started, the entire queue runs completely unattended—automatically handli
 - **Batch Upload All:** Sequentially builds and uploads every outfit marked with **"Include in batch"**. Prompts for SDK confirmation once at the start and runs the full multi-platform queue unattended, playing a completion chime when finished.
 
 ### 6. Commissions: Building for Someone Else
-The **Commission** tab lets you build an avatar for a client without needing their VRChat login.
+The **Commission** tab lets you build an avatar for a client without needing their VRChat login. You build it in your own project with all your usual tools, the client uploads it to their own account, and neither of you shares a password.
 
 > [!TIP]
 > **Send your client this link first:** [https://grimreaper35487.github.io/Synthos-VRC-Packages/receiver/](https://grimreaper35487.github.io/Synthos-VRC-Packages/receiver/)
 >
 > It's a step-by-step guide for people who have never opened Unity. It covers installing the VCC, the Receiver and Android/iOS support, making the request, uploading, and what to do about each error. You can copy it any time with **Copy guide link** in the Commission tab.
 
-1. Your client installs the Synthos Avatar Receiver from VCC and opens **Tools > Synthos > Avatar Receiver**. They pick an avatar on their account (or upload a placeholder), set a password, and send you the `.synrequest` file. You get the Receiver automatically with the Batch Uploader.
-2. Load their request, pick the outfit and the platforms they asked for, and add a name, description, thumbnail or note if you want. Then click **Build for handoff**. It runs the normal SDK build with all your tools and their avatar ID, but doesn't upload anything.
-3. Send them the `.synavatar` file from `Handoff/<avatar>/<date>`. Only their password opens it, and they upload it themselves with the Receiver.
+#### How a commission goes
 
-If they forget the password, they can send you a new request for the same avatar and you can use **Lock again for a new request**, which skips the rebuild.
+1. **Your client sends you a request.** They install the free Synthos Avatar Receiver, choose an avatar on their account (or upload a placeholder cube), tick the platforms they want, set a password, and send you a `.synrequest` file. You get the Receiver automatically with the Batch Uploader.
+2. **You load it.** In the Commission tab, click **Load request...**. You'll see who it's for, the avatar it goes on, the platforms they asked for and their Unity version.
+3. **You pick what to build.**
+   - **Outfit:** any entry from your outfit list. Its objects, blendshapes and material swaps are applied like a normal build.
+   - **Platforms:** only the ones they asked for can be ticked.
+   - **Avatar name and description:** set on their avatar when they upload. Leave the name empty to keep theirs.
+   - **Thumbnail** (optional): resized to 800x600, like the SDK does.
+   - **Note to them** (optional): shown in their Receiver when they open the file, for things like "the menu toggles are under Extras".
+4. **You click Build for handoff.** It runs the normal SDK build with their avatar ID in place of yours, for each platform, PC first. Nothing is uploaded, and your outfit keeps its own Blueprint ID afterwards.
+5. **You send the file.** It's saved as `Handoff/<avatar name>/<date and time>/<avatar name>.synavatar` in your project folder. **Show in Explorer** opens it. Send that one file to your client.
+6. **They upload it.** They unlock it with their password and click **Upload to my avatar**. The Receiver uploads each platform to their avatar using the VRChat SDK's normal upload.
 
-Before you start, check with your client that you're both on the same Unity version, since VRChat only loads avatars built with the version they're uploaded from. The request file tells you which version they're on, and the Commission tab warns you if it doesn't match yours.
+#### What's in the file
+
+- The built avatar for each platform, the thumbnail, and the name, description and note.
+- It's locked with your client's key from the request, so only their password opens it. You can't open it again yourself, and neither can anyone it gets forwarded to.
+- No login details, yours or theirs.
+
+#### Good to know
+
+- **Unity version:** you both need to be on the same Unity version, because VRChat only loads avatars built with the version they're uploaded from. The request shows their version, and the tab warns you if it doesn't match yours.
+- **Build support:** you need Android or iOS build support installed for those platforms, the same as a normal upload.
+- **VRCFury:** if the avatar uses VRCFury, its parameter sync between PC and mobile is set up for the client's avatar ID during the PC build, so PC and Quest users see the same toggles.
+- **Forgotten password:** your client makes a new request for the same avatar and sends it to you. Click **Lock again for a new request...** and pick it. It locks the same built files for the new request in a few seconds, without rebuilding. It only works for the same avatar ID.
+- **Cancelling:** if you cancel partway, the file still has the platforms that finished, so you can send that or build again.
+- **Changes later:** for an update, build again from the same request. The client uploads the new file over their avatar the same way.
+- **Licenses:** whoever uploads is the one telling VRChat they have the rights to everything in the avatar. If you use per-person licensed bases or assets, like many Booth bases, the client may need their own copy.
 
 ### 7. Preferences & Settings
 - **Reset to First Outfit:** Automatically resets the avatar in your scene to the first outfit after a batch upload finishes.
