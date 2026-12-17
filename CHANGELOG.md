@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0-beta.1] - 2026-12-16
+
+### Added
+
+- **Outfit lists**, for example Personal and Public. An avatar can have several lists, each pointing at its own outfits folder under the avatar (like `Outfits Personal` and `Outfits Public`) and keeping its own blueprint IDs, platforms, blendshapes and material swaps. Pick the list from the new **Outfit list** dropdown, add one with **+**, rename or delete it from **▾**. Your existing setup becomes the first list and keeps its settings files, so nothing needs migrating.
+- Only one list's folder is in a build. Switching lists, selecting an outfit or uploading shows that list's folder and tags the other lists' folders `EditorOnly` (and disables them).
+- **All lists…** next to Batch Upload uploads every list in one batch after a confirmation that lists what each list will upload and warns about blueprint IDs shared between lists. Status and the summary name outfits as "List / Outfit". When it finishes or is cancelled, the window's list is shown again. The normal Batch Upload button still uploads only the active list.
+- **New avatars** (shown with more than one list) sets the release status new avatars from that list start with, instead of the Defaults page's.
+
+### Fixed
+
+- Switching to another avatar with the same outfit names no longer carries the previous avatar's outfit settings over in the window.
+
 ## [1.3.0] - 2026-11-30
 
 ### Added

@@ -430,10 +430,18 @@ namespace Synthos.BatchUploader
                 return;
             }
 
+            string avatarKey = activeAvatars[0].name;
+            if (avatarKey != _listsAvatarKey || _activeList == null)
+            {
+                LoadLists(avatarKey);
+                _outfits.Clear();
+            }
+            var list = _activeList;
+
             Transform mainOutfitsTransform = null;
             foreach (var av in activeAvatars)
             {
-                var found = FindDeepChild(av.transform, _outfitsParentName);
+                var found = FindDeepChild(av.transform, list.Folder);
                 if (found != null)
                 {
                     mainOutfitsTransform = found;
@@ -449,7 +457,6 @@ namespace Synthos.BatchUploader
             }
             _outfitsParent = mainOutfitsTransform.gameObject;
 
-            string avatarKey = activeAvatars[0].name;
             var existingEntries = _outfits.Where(o => o != null)
                 .GroupBy(o => o.Name)
                 .ToDictionary(g => g.Key, g => g.First());
@@ -459,7 +466,7 @@ namespace Synthos.BatchUploader
 
             foreach (var av in activeAvatars)
             {
-                var outfitsT = FindDeepChild(av.transform, _outfitsParentName);
+                var outfitsT = FindDeepChild(av.transform, list.Folder);
                 if (outfitsT == null) continue;
 
                 foreach (Transform child in outfitsT)
@@ -468,22 +475,27 @@ namespace Synthos.BatchUploader
                     if (processedNames.Contains(outfitName)) continue;
                     processedNames.Add(outfitName);
 
-                    string expectedPrefKey = PREFS_PREFIX + avatarKey + "_" + outfitName;
+                    string expectedPrefKey = OutfitPrefsKey(avatarKey, list, outfitName);
 
-                    if (existingEntries.TryGetValue(outfitName, out var existing))
+                    // Reuse only an entry with the same settings key (same avatar and list), so another
+                    // avatar's or list's settings are never carried over
+                    if (existingEntries.TryGetValue(outfitName, out var existing) && existing.PrefsKey == expectedPrefKey)
                     {
                         existing.Go = child.gameObject;
                         existing.Name = outfitName;
-                        existing.PrefsKey = expectedPrefKey;
+                        existing.ListId = list.Id;
+                        existing.ListFolder = list.Folder;
                         newOutfits.Add(existing);
                     }
                     else
                     {
                         var entry = new OutfitEntry
                         {
-                            Go       = child.gameObject,
-                            Name     = outfitName,
-                            PrefsKey = expectedPrefKey
+                            Go         = child.gameObject,
+                            Name       = outfitName,
+                            PrefsKey   = expectedPrefKey,
+                            ListId     = list.Id,
+                            ListFolder = list.Folder
                         };
                         LoadOutfitSettings(entry);
                         newOutfits.Add(entry);
@@ -818,18 +830,8 @@ namespace Synthos.BatchUploader
                 }
             }
 
-            // Outfits Parent Name
-            using (new EditorGUILayout.HorizontalScope())
-            {
-                EditorGUILayout.LabelField("Outfits parent:", GUILayout.Width(82));
-                EditorGUI.BeginChangeCheck();
-                _outfitsParentName = EditorGUILayout.TextField(_outfitsParentName);
-                if (EditorGUI.EndChangeCheck())
-                {
-                    EditorPrefs.SetString(PREFS_PARENT_NAME, _outfitsParentName);
-                    RebuildOutfitList();
-                }
-            }
+            // Outfit list + its folder
+            DrawListRows();
 
             // Base Version
             string mainId = GetMainBlueprintId();
@@ -1114,7 +1116,9 @@ namespace Synthos.BatchUploader
             else
                 EditorGUILayout.HelpBox(
                     $"No child named \"{_outfitsParentName}\" found under active avatar root(s).\n" +
-                    "Check the outfits parent name above, or drag the correct parent object directly into the field.",
+                    (HasMultipleLists
+                        ? "Check this list's outfits folder name above, or pick another list."
+                        : "Check the outfits folder name above."),
                     MessageType.Warning);
         }
 
@@ -1574,7 +1578,10 @@ namespace Synthos.BatchUploader
                         bool isSuccess = (_statusMessage.StartsWith("Queue complete") || _statusMessage.StartsWith("Upload complete")) && _statusType == MessageType.Info;
                         if (isSuccess) GUI.backgroundColor = new Color(0.2f, 0.8f, 0.2f);
 
-                        if (GUILayout.Button($"Batch Upload All ({ready})", GUILayout.Height(30)))
+                        string allLabel = HasMultipleLists && _activeList != null
+                            ? $"Batch Upload {_activeList.Name} ({ready})"
+                            : $"Batch Upload All ({ready})";
+                        if (GUILayout.Button(allLabel, GUILayout.Height(30)))
                         {
                             var batch = _outfits.Where(o => o.IncludeInBatch && !string.IsNullOrWhiteSpace(o.BlueprintId)).ToList();
                             _ = StartBatchAsync(batch, isDirectUpload: false);
@@ -1582,6 +1589,10 @@ namespace Synthos.BatchUploader
 
                         GUI.backgroundColor = oldColor;
                     }
+
+                    // Opt-in: every list in one batch (never the default button)
+                    using (new EditorGUI.DisabledScope(_isExpressBusy || _isUpdatingDescriptions))
+                        DrawUploadAllListsButton();
                 }
                 else
                 {
@@ -1894,11 +1905,16 @@ namespace Synthos.BatchUploader
             Undo.SetCurrentGroupName($"Activate Outfit: {target.Name}");
             int group = Undo.GetCurrentGroup();
 
+            string folderName = string.IsNullOrEmpty(target.ListFolder) ? _outfitsParentName : target.ListFolder;
+
             foreach (var avRoot in targetAvatars)
             {
                 RevertActiveOverridesFor(avRoot, true);
 
-                var outfitsTransform = FindDeepChild(avRoot.transform, _outfitsParentName);
+                // With several outfit lists, only this outfit's list folder stays in the build
+                ShowOnlyListFolder(avRoot, folderName);
+
+                var outfitsTransform = FindDeepChild(avRoot.transform, folderName);
                 if (outfitsTransform != null)
                 {
                     foreach (Transform child in outfitsTransform)
@@ -2526,7 +2542,7 @@ namespace Synthos.BatchUploader
                         bool builds = (plat == VRCPlatform.Android && outfit.BuildAndroid) || (plat == VRCPlatform.iOS && outfit.BuildIOS);
                         if (builds && NeedsSizeLearningBuild(learnRoot, outfit.BlueprintId, learnTarget))
                         {
-                            queue.Add($"{outfit.Name}|{outfit.BlueprintId}|{plat}|{LEARNING_STEP}");
+                            queue.Add($"{outfit.Name}|{outfit.BlueprintId}|{plat}|{LEARNING_STEP}|{outfit.ListId}");
                             learningBuilds++;
                         }
                     }
@@ -2545,7 +2561,7 @@ namespace Synthos.BatchUploader
 
                     if (buildsForPlat)
                     {
-                        queue.Add($"{outfit.Name}|{outfit.BlueprintId}|{plat}");
+                        queue.Add($"{outfit.Name}|{outfit.BlueprintId}|{plat}||{outfit.ListId}");
                     }
                 }
             }
@@ -2573,6 +2589,8 @@ namespace Synthos.BatchUploader
             SessionState.SetString(COMPRESSOR_REPORTS, "");
             SessionState.SetString(SESSION_INITIAL_PLATFORM, currentPlatform.ToString());
             SessionState.SetString(SESSION_BATCH_VERSION, _avatarVersion); // Capture the version from UI
+            // Several lists in one batch: name outfits "List / Outfit" in the status and summary
+            SessionState.SetBool(SESSION_MULTI_LIST, targetOutfits.Select(o => o.ListId ?? "").Distinct().Count() > 1);
 
             _isBatchUploading = true;
             _cts = new CancellationTokenSource();
@@ -2616,7 +2634,9 @@ namespace Synthos.BatchUploader
                     _batchSubProgress = 0.0f;
 
                     string[] parts = queue[0].Split('|');
-                    string outfitName = parts[0];
+                    string queuedName = parts[0];
+                    string queuedListId = QueueListId(parts);
+                    string outfitName = QueueLabel(queuedListId, queuedName);   // for messages
                     string blueprintId = parts[1];
                     VRCPlatform platform = (VRCPlatform)Enum.Parse(typeof(VRCPlatform), parts[2]);
 
@@ -2641,7 +2661,7 @@ namespace Synthos.BatchUploader
                     _batchSubProgress = 0.2f;
                     Repaint();
 
-                    var outfit = _outfits.FirstOrDefault(o => o.Name == outfitName);
+                    var outfit = FindQueuedOutfit(queuedListId, queuedName);
                     if (outfit == null)
                     {
                         // If outfit was deleted from scene mid-batch, skip and continue
@@ -2798,7 +2818,7 @@ namespace Synthos.BatchUploader
                     SessionState.SetInt(SESSION_RETRIED_INDEX, index);
                     SessionState.SetString(COMPRESSOR_REPORTS, ""); // the stopped build's reports aren't the upload's
                     string[] retryParts = queueStr.Split('\n')[0].Split('|');
-                    string retryName = retryParts[0];
+                    string retryName = QueueLabel(QueueListId(retryParts), retryParts[0]);
                     string retryPlatform = retryParts.Length > 2 ? retryParts[2] : "";
                     Debug.Log($"[OutfitBatchUploader] '{retryName}' ({retryPlatform}): Avatar Compressor learned its upload size; building it again before uploading.");
                     SetStatus($"Learned the upload size of {retryName} ({retryPlatform}) — building it again...", MessageType.Info);
@@ -2809,7 +2829,7 @@ namespace Synthos.BatchUploader
 
             var queue = queueStr.Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries).ToList();
             string[] parts = queue[0].Split('|');
-            string outfitName = parts[0];
+            string outfitName = QueueLabel(QueueListId(parts), parts[0]);
             VRCPlatform platform = (VRCPlatform)Enum.Parse(typeof(VRCPlatform), parts[2]);
             CollectSizeReports(outfitName, platform);
 
@@ -3043,10 +3063,19 @@ namespace Synthos.BatchUploader
                 SessionState.SetBool(SESSION_PLAY_ERROR_SOUND_ON_WAKE, true);
             }
 
+            // A batch over several lists may have left another list's folder showing: show the window's list again
+            bool wasMultiList = SessionState.GetBool(SESSION_MULTI_LIST, false);
+            SessionState.EraseBool(SESSION_MULTI_LIST);
+
             bool shouldReset = !isDirectUpload && _resetToFirstOutfit;
             if (shouldReset)
             {
                 ResetToFirstOutfit(true);
+            }
+            else if (wasMultiList)
+            {
+                ShowActiveListFolder();
+                FlushScene();
             }
 
             SessionState.SetBool(SESSION_BATCH_ACTIVE, false);
@@ -3098,9 +3127,14 @@ namespace Synthos.BatchUploader
             EndHandoffJobOnCancel();
             ClearSizeReports();
             SessionState.EraseBool(SESSION_RESET_ON_WAKE);
+            bool wasMultiList = SessionState.GetBool(SESSION_MULTI_LIST, false);
+            SessionState.EraseBool(SESSION_MULTI_LIST);
             _isBatchUploading = false;
 
-            if (restoreBase)
+            // A batch over several lists may have stopped on another list: show the window's list again
+            if (wasMultiList) ShowActiveListFolder();
+
+            if (restoreBase || wasMultiList)
             {
                 // Don't leave the last outfit's material / blendshape overrides in the saved scene
                 RevertActiveOverrides(true);
@@ -3212,7 +3246,9 @@ namespace Synthos.BatchUploader
             public bool                        BuildWindows     = true;
             public bool                        BuildAndroid     = false;
             public bool                        BuildIOS         = false;
-            public string                      PrefsKey         = "";   // scoped by avatar name
+            public string                      PrefsKey         = "";   // scoped by avatar name (and list)
+            public string                      ListId           = "";   // outfit list it belongs to ("" = the first list)
+            public string                      ListFolder;              // that list's outfits folder name
             // Blendshape overrides: name → value (0-100). Only entries present here are applied.
             public Dictionary<string, float>   BlendShapes      = new Dictionary<string, float>();
             public bool                        BlendShapeExpanded = false;

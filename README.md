@@ -76,6 +76,7 @@ Once started, the entire queue runs completely unattended—automatically handli
 - **Audible Chimes & Error Alerts:** Features an optional completion chime when the entire batch finishes, plus immediate audio alert tones if an avatar encounters a build or upload error.
 - **Proceed & Warn on Error:** Optional "click and walk away" mode to log warnings and continue uploading the remainder of the queue if an outfit fails, preventing a single failure from halting an entire batch.
 - **New Outfit Setup (Express & Advanced Modes):** Streamlines setting up and uploading brand-new outfits that don't have a Blueprint ID yet. Includes one-click **Express Setup** (clears PipelineManager ID, auto-generates thumbnails, auto-detects SPS/DPS content warnings, builds and uploads as a new avatar, and writes back the newly generated ID; new avatars are created from the PC (Windows) build target) and **Advanced Setup** for per-outfit review and customization.
+- **Outfit Lists (e.g. Personal and Public):** Give one avatar several outfit lists, each with its own outfits folder and its own blueprint IDs, platforms, blendshapes and material swaps. Switch lists from a dropdown instead of re-entering configs. Only the active list's folder goes into a build: the other lists' folders are tagged `EditorOnly` while it uploads. See [Outfit lists](#outfit-lists-personal-and-public).
 - **Commission Handoff:** Build an avatar for a client without their VRChat login. They request it with the free Synthos Avatar Receiver, you build it in the **Commission** tab, and they upload the locked file to their own account with their password. See [Commissions](#6-commissions-building-for-someone-else) and the [client guide](https://grimreaper35487.github.io/Synthos-VRC-Packages/receiver/).
 - **Automated Legacy Migration:** Seamlessly detects and imports existing outfit data, blendshapes, material overrides, and blueprint IDs from previous tool configurations (`ProjectSettings/VRC_Batch_Uploader/` and `ProjectSettings/ShiroTools/`) without losing project data.
 
@@ -102,7 +103,16 @@ Once started, the entire queue runs completely unattended—automatically handli
    - **Same Project:** Synchronizes separate PC, Android, and iOS avatar root hierarchies within one scene.
 2. **Avatar Roots:** Assign your avatar root GameObject(s). If only one avatar is present in the scene, it will be auto-detected.
 3. **Avatar Skin:** Assign the `SkinnedMeshRenderer` containing body or outfit blendshapes (auto-detected).
-4. **Outfits Parent:** Enter the name of your outfits parent container (default: `Outfits`).
+4. **Outfits Folder:** Enter the name of your outfits parent container (default: `Outfits`).
+
+#### Outfit lists (Personal and Public)
+Use lists when the same avatar has two sets of uploads, for example private outfits for yourself and public versions for everyone.
+1. Put each set in its own folder under the avatar, for example `Outfits Personal` and `Outfits Public`.
+2. Click **+** next to **Outfit list** and give the new list a name and its folder. Your existing setup stays as the first list (rename it from the **▾** menu).
+3. Each list keeps its own blueprint IDs and settings, even for outfits with the same name, so Personal and Public upload to separate avatars on VRChat.
+4. **New avatars** sets the release status (private or public) for avatars created from that list with Express or Advanced setup.
+- The window shows one list at a time. Switching lists, selecting an outfit or uploading shows that list's folder and tags the other lists' folders `EditorOnly` (and disables them), so a Public upload never contains Personal outfits.
+- **Batch Upload** uploads the active list only. **All lists…** next to it uploads every list in one batch after a confirmation, and warns if two lists share a blueprint ID. When it finishes, the window's list is shown again.
 
 ### 4. Configuring Outfits
 1. **Blueprint ID:** For each detected outfit, paste its unique VRChat Blueprint ID (`avtr_...`).

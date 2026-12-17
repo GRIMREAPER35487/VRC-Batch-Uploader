@@ -344,7 +344,7 @@ namespace Synthos.BatchUploader
             {
                 Name        = ApplyTokens(_nsNameTemplate, entry),
                 Description = ApplyTokens(_nsDescTemplate, entry),
-                Release     = _nsRelease,
+                Release     = DefaultRelease,
                 ThumbMode   = _nsThumbMode,
                 ImagePath   = _nsThumbImagePath
             };
@@ -451,7 +451,7 @@ namespace Synthos.BatchUploader
             string name = draft?.Name ?? ApplyTokens(_nsNameTemplate, entry);
             if (string.IsNullOrWhiteSpace(name)) name = entry.Name;
             string desc = draft?.Description ?? ApplyTokens(_nsDescTemplate, entry);
-            string release = draft?.Release ?? _nsRelease;
+            string release = draft?.Release ?? DefaultRelease;
             var tags = ComputeContentTags(entry, draft);
 
             // Ownership confirmation
