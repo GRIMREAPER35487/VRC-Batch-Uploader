@@ -431,7 +431,7 @@ namespace Synthos.BatchUploader
             }
 
             string avatarKey = activeAvatars[0].name;
-            if (avatarKey != _listsAvatarKey || _activeList == null)
+            if (avatarKey != _listsAvatarKey || _activeList == null || _lists == null || _lists.Count == 0)
             {
                 LoadLists(avatarKey);
                 _outfits.Clear();

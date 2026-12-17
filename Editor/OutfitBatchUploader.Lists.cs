@@ -44,12 +44,23 @@ namespace Synthos.BatchUploader
             public string ActiveId = "";
         }
 
-        private readonly List<OutfitList> _lists = new List<OutfitList>();
-        private OutfitList _activeList;
-        private string _listsAvatarKey;   // avatar the lists were loaded for
-        private bool _listsFromFile;      // false: one list, its folder is still the shared "Outfits parent" setting
+        // Not kept across domain reloads (Unity would restore some of these but not others): after a
+        // reload everything is read again from the lists file, so the lists and the active list always match
+        [NonSerialized] private List<OutfitList> _lists = new List<OutfitList>();
+        [NonSerialized] private OutfitList _activeList;
+        [NonSerialized] private string _listsAvatarKey;   // avatar the lists were loaded for
+        [NonSerialized] private bool _listsFromFile;      // false: one list, its folder is still the shared "Outfits parent" setting
 
-        private bool HasMultipleLists => _lists.Count > 1;
+        private bool HasMultipleLists => _lists != null && _lists.Count > 1;
+
+        /// <summary>Loads the lists of the current avatar if they aren't loaded (e.g. a queue resuming after a reload).</summary>
+        private void EnsureListsLoaded()
+        {
+            var avatars = GetActivePlatformAvatars();
+            if (avatars.Count == 0) return;
+            if (_lists == null || _lists.Count == 0 || _activeList == null || _listsAvatarKey != avatars[0].name)
+                RebuildOutfitList();
+        }
 
         // ---- Persistence ----
 
@@ -62,6 +73,7 @@ namespace Synthos.BatchUploader
 
         private void LoadLists(string avatarKey)
         {
+            if (_lists == null) _lists = new List<OutfitList>();
             _listsAvatarKey = avatarKey;
             _lists.Clear();
             _listsFromFile = false;
@@ -256,7 +268,7 @@ namespace Synthos.BatchUploader
         /// <summary>The outfits of a list, with their saved settings. The active list's are the window's own entries.</summary>
         private List<OutfitEntry> GetListOutfits(OutfitList list)
         {
-            if (list == null || list == _activeList) return _outfits;
+            if (list == null || (_activeList != null && list.Id == _activeList.Id)) return _outfits;
 
             var result = new List<OutfitEntry>();
             var avatars = GetActivePlatformAvatars();
@@ -290,8 +302,13 @@ namespace Synthos.BatchUploader
         /// <summary>Finds a queued outfit. A queue entry without a list belongs to the active list.</summary>
         private OutfitEntry FindQueuedOutfit(string listId, string outfitName)
         {
-            var list = listId == null ? _activeList : _lists.FirstOrDefault(l => l.Id == listId);
-            if (list == null) return null;
+            EnsureListsLoaded();
+            var list = listId == null ? _activeList : _lists?.FirstOrDefault(l => l.Id == listId);
+            if (list == null)
+            {
+                Debug.LogWarning($"[OutfitBatchUploader] Queued outfit '{outfitName}' belongs to a list that no longer exists (id '{listId}').");
+                return null;
+            }
             return GetListOutfits(list).FirstOrDefault(o => o != null && o.Name == outfitName);
         }
 
