@@ -548,7 +548,7 @@ namespace Synthos.BatchUploader
             }
         }
 
-        // ---- Setup drawer: mode, avatars, Base Version ----
+        // ---- Setup drawer: mode, avatars, skin ----
         private void DrawSetupDrawer()
         {
             using (new EditorGUILayout.HorizontalScope())
@@ -708,8 +708,12 @@ namespace Synthos.BatchUploader
 
             // No avatar yet: the shared outfits folder name (lists are set up in the outfit list panel)
             if (_activeList == null) DrawSharedFolderField();
+        }
 
-            // Base Version
+        /// <summary>Base Version for this avatar, written into the description of each outfit it uploads,
+        /// with Update Descriptions to write it without uploading. Shown above the batch footer.</summary>
+        private void DrawBaseVersionRow()
+        {
             string mainId = GetMainBlueprintId();
             if (!string.IsNullOrEmpty(mainId))
             {

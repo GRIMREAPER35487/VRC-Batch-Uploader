@@ -132,6 +132,9 @@ Click an outfit in the list to show its settings on the right. Use the search bo
 
 ### 5. Inspecting & Uploading
 - **Select Button:** Activates a single outfit in the scene (sets tags to `Untagged` / `EditorOnly`, updates the PipelineManager ID, and applies blendshapes and material overrides) for inspection without building.
+  Each row in the outfit list has its own **Select** button, so you can switch outfits without opening them first. Double-clicking a row does the same.
+- **Clone…:** Copies an outfit under a new name on every platform avatar (PC, Android and iOS), with its platforms, blendshapes and material overrides. Overrides that point inside the outfit are moved to the copy. The copy has no Blueprint ID, so it uploads as a new avatar. Find it next to **Select** and **Ping**, or right-click a row in the list.
+- **Base Version:** Sits above **Batch Upload**. It's written into the description of each outfit you upload, and **Update Descriptions** writes it without uploading.
 - **Upload Button:** Directly builds and uploads that specific outfit to the active platform.
 - **Batch Upload All:** At the bottom of the window. **Options** next to it holds reset to 1st outfit, proceed on error, the sounds and the learning pass. Sequentially builds and uploads every outfit marked with **"Include in batch"**. Prompts for SDK confirmation once at the start and runs the full multi-platform queue unattended, playing a completion chime when finished.
 

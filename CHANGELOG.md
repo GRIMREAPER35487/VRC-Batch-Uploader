@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0-beta.5] - 2026-12-18
+
+### Added
+
+- **Clone outfit.** **Clone…** next to **Select** and **Ping** (or right-click a row) copies an outfit under a new name on every platform avatar, PC, Android and iOS, with its platforms, batch checkbox, blendshapes and material swaps. Material swaps that point inside the outfit move to the copy. The copy has no Blueprint ID, so it uploads as a new avatar. One undo removes it.
+- **Select from the list.** Each outfit row has its own **Select** button (the active outfit shows **Active**), so you no longer have to open an outfit and then click Select. Double-clicking a row does the same.
+
+### Changed
+
+- **Base Version** moved out of the setup panel to just above **Batch Upload**, with **Update Descriptions** beside it.
+
 ## [1.4.0-beta.4] - 2026-12-18
 
 ### Fixed

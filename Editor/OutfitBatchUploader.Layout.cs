@@ -120,7 +120,7 @@ namespace Synthos.BatchUploader
                 GUILayout.Space(6);
 
                 var summary = new GUIContent((_setupOpen ? "▾  " : "▸  ") + SetupSummary(),
-                    "Avatar setup: mode, avatars, skin and Base Version");
+                    "Avatar setup: mode, avatars and skin");
                 if (GUILayout.Button(summary, _summaryButtonStyle, GUILayout.ExpandWidth(true), GUILayout.MinWidth(60)))
                 {
                     _setupOpen = !_setupOpen;
@@ -160,7 +160,6 @@ namespace Synthos.BatchUploader
                 text = "PC: " + Name(_pcAvatarRoot) + "  ·  " + (_linkAndroidAndIOS ? "Mobile: " : "Android: ") + Name(_androidAvatarRoot);
                 if (!_linkAndroidAndIOS) text += "  ·  iOS: " + Name(_iosAvatarRoot);
             }
-            if (!string.IsNullOrWhiteSpace(_avatarVersion)) text += "  ·  Base " + _avatarVersion;
             return text;
         }
 
@@ -362,6 +361,30 @@ namespace Synthos.BatchUploader
             DrawPlatformTag(ref x, row, "And", entry.BuildAndroid);
             DrawPlatformTag(ref x, row, "Win", entry.BuildWindows);
 
+            // Select straight from the list: makes it the active outfit in the scene
+            x -= 50f;
+            Rect selectRect = new Rect(x, row.y + 3f, 46f, 16f);
+            if (isActive)
+            {
+                oldColor = GUI.contentColor;
+                GUI.contentColor = ActiveGreen;
+                GUI.Label(selectRect, new GUIContent("Active", "This is the active outfit in the scene"), EditorStyles.centeredGreyMiniLabel);
+                GUI.contentColor = oldColor;
+            }
+            else
+            {
+                using (new EditorGUI.DisabledScope(_isBatchUploading))
+                {
+                    if (GUI.Button(selectRect, new GUIContent("Select",
+                            "Make this the active outfit in the scene (Untagged) and set the others to EditorOnly"), EditorStyles.miniButton))
+                    {
+                        SelectOutfitInList(entry);
+                        ActivateOutfit(entry);
+                        GUI.FocusControl(null);
+                    }
+                }
+            }
+
             if (IsNew(entry))
             {
                 x -= 34f;
@@ -378,9 +401,34 @@ namespace Synthos.BatchUploader
             if (e.type == EventType.MouseDown && e.button == 0 && row.Contains(e.mousePosition) && !tog.Contains(e.mousePosition))
             {
                 SelectOutfitInList(entry);
+                // Double-click: also make it the active outfit in the scene
+                if (e.clickCount == 2 && !isActive && !_isBatchUploading) ActivateOutfit(entry);
                 GUI.FocusControl(null);
                 e.Use();
             }
+            else if (e.type == EventType.ContextClick && row.Contains(e.mousePosition))
+            {
+                SelectOutfitInList(entry);
+                ShowOutfitContextMenu(entry);
+                e.Use();
+            }
+        }
+
+        private void ShowOutfitContextMenu(OutfitEntry entry)
+        {
+            var menu = new GenericMenu();
+            bool isActive = entry.Go.CompareTag("Untagged");
+            if (_isBatchUploading || isActive) menu.AddDisabledItem(new GUIContent("Select"));
+            else menu.AddItem(new GUIContent("Select"), false, () => ActivateOutfit(entry));
+            menu.AddItem(new GUIContent("Ping in Hierarchy"), false, () =>
+            {
+                EditorGUIUtility.PingObject(entry.Go);
+                Selection.activeGameObject = entry.Go;
+            });
+            menu.AddSeparator("");
+            if (_isBatchUploading || _isExpressBusy) menu.AddDisabledItem(new GUIContent("Clone…"));
+            else menu.AddItem(new GUIContent("Clone…"), false, () => CloneOutfitWindow.Open(this, entry));
+            menu.ShowAsContext();
         }
 
         private static void DrawPlatformTag(ref float x, Rect row, string label, bool on)
@@ -436,7 +484,7 @@ namespace Synthos.BatchUploader
         {
             bool isActive = entry.Go.CompareTag("Untagged");
             bool hasId = !IsNew(entry);
-            bool buttonsOnOwnRow = _detailWidth < 480f;
+            bool buttonsOnOwnRow = _detailWidth < 540f;
 
             using (new EditorGUILayout.HorizontalScope())
             {
@@ -554,6 +602,13 @@ namespace Synthos.BatchUploader
                     Selection.activeGameObject = entry.Go;
                 }
 
+                using (new EditorGUI.DisabledScope(_isExpressBusy))
+                {
+                    if (GUILayout.Button(new GUIContent("Clone…",
+                            "Copy this outfit and its settings under a new name, on every platform avatar"), GUILayout.Width(58)))
+                        CloneOutfitWindow.Open(this, entry);
+                }
+
                 if (hasId)
                 {
                     if (GUILayout.Button(new GUIContent("Upload", "Build and upload only this outfit"), GUILayout.Width(64)))
@@ -595,6 +650,8 @@ namespace Synthos.BatchUploader
                 using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
                     DrawBatchOptions();
             }
+
+            DrawBaseVersionRow();
 
             using (new EditorGUILayout.HorizontalScope())
             {
