@@ -435,6 +435,7 @@ namespace Synthos.BatchUploader
             menu.AddSeparator("");
             if (_isBatchUploading || _isExpressBusy) menu.AddDisabledItem(new GUIContent("Clone…"));
             else menu.AddItem(new GUIContent("Clone…"), false, () => CloneOutfitWindow.Open(this, entry));
+            AddMoveToListItems(menu, entry, "Move to list/");
             menu.ShowAsContext();
         }
 
@@ -491,7 +492,7 @@ namespace Synthos.BatchUploader
         {
             bool isActive = entry.Go.CompareTag("Untagged");
             bool hasId = !IsNew(entry);
-            bool buttonsOnOwnRow = _detailWidth < 540f;
+            bool buttonsOnOwnRow = _detailWidth < 600f;
 
             using (new EditorGUILayout.HorizontalScope())
             {
@@ -614,6 +615,14 @@ namespace Synthos.BatchUploader
                     if (GUILayout.Button(new GUIContent("Clone…",
                             "Copy this outfit and its settings under a new name, on every platform avatar"), GUILayout.Width(58)))
                         CloneOutfitWindow.Open(this, entry);
+                }
+
+                if (GUILayout.Button(new GUIContent("Move ▾", "Move this outfit, with its Blueprint ID and settings, to another outfit list"),
+                        GUILayout.Width(58)))
+                {
+                    var menu = new GenericMenu();
+                    AddMoveToListItems(menu, entry, "");
+                    menu.ShowAsContext();
                 }
 
                 if (hasId)

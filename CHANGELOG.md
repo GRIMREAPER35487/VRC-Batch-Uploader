@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0-beta.8] - 2026-12-18
+
+### Added
+
+- **Organize lists** window (⇄ next to the list picker, or **Organize lists…** in the ⋯ menu). It shows every list side by side. Pick outfits (Ctrl or Shift for more) and drag them onto another list, or use **Move to ▾**. It also has **New list…** for making a list such as Archive, and a search box.
+- **Move ▾** in the selected outfit's header and **Move to list** in a row's right-click menu move one outfit to another list.
+- A moved outfit moves on every platform avatar and keeps its Blueprint ID and settings, so it stays the same VRChat avatar. A missing list folder is made next to the old one. Undo puts the objects back but not the settings, so move outfits back instead.
+
 ## [1.4.0-beta.7] - 2026-12-18
 
 ### Changed

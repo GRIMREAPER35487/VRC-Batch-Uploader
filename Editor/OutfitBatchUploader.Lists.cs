@@ -407,10 +407,15 @@ namespace Synthos.BatchUploader
                 if (GUILayout.Button(new GUIContent("+", "New outfit list"), GUILayout.Width(24), GUILayout.Height(20)))
                     OutfitListWindow.OpenNew(this);
 
-                if (GUILayout.Button(new GUIContent("⋯", "Rename or delete this list"), GUILayout.Width(24), GUILayout.Height(20)))
+                if (GUILayout.Button(new GUIContent("⇄", "Organize lists: move outfits between lists"), GUILayout.Width(24), GUILayout.Height(20)))
+                    OutfitOrganizerWindow.Open(this);
+
+                if (GUILayout.Button(new GUIContent("⋯", "Rename or delete this list, or organize lists"), GUILayout.Width(24), GUILayout.Height(20)))
                 {
                     var menu = new GenericMenu();
                     var list = _activeList;
+                    menu.AddItem(new GUIContent("Organize lists…"), false, () => OutfitOrganizerWindow.Open(this));
+                    menu.AddSeparator("");
                     menu.AddItem(new GUIContent($"Rename \"{list.Name}\"…"), false, () => OutfitListWindow.OpenRename(this, list));
                     if (list.Id == "")
                         menu.AddDisabledItem(new GUIContent("Delete (the first list can't be deleted)"));
