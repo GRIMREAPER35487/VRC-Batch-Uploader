@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0-beta.3] - 2026-12-18
+
+### Changed
+
+- **New window layout: outfit list on the left, the selected outfit on the right.** Every control from the old window is still there, just placed so it doesn't take the whole screen.
+  - **Header:** a one-line summary of your setup (mode, avatars, Base Version), with **Restore Base** and **↺** beside it. Click the summary to open the setup panel with the mode, avatar fields, skin, Quick pick, Auto-Detect, Base Version and **Update Descriptions**. It opens on its own when no avatar is set.
+  - **Left panel:** the outfit list picker with **+** and **⋯** (rename, delete), the outfits folder, **New avatars**, a search box, a **Show** filter (All, Ready, New outfits, Not in batch), **Include in batch: All / None** and the outfits. Each row has its batch checkbox, the active dot, a **New** badge and its platforms. Drag the line between the panels to resize; the width is remembered.
+  - **Right panel:** the selected outfit with **Select**, **Ping** and **Upload** (or **Express setup** for a new outfit), its Blueprint ID, platforms and **Include in batch upload**, **Advanced setup** for a new outfit, and the Blendshapes and Material Swaps sections. The selected outfit is remembered for each list.
+  - **Footer:** always at the bottom, with the ready count, **Options** (reset to 1st outfit, proceed on error, sounds, learning pass), **All lists…** and **Batch Upload**, or the progress bar and **Cancel** while uploading, and the status box above it.
+  - Windows narrower than 700 px show the list above the selected outfit.
+- The **New Outfits** tab is now the **New outfits** choice in the **Show** filter, and the Outfits tab shows how many outfits are new. **Defaults** is renamed **New Avatar Defaults**.
+
 ## [1.4.0-beta.2] - 2026-12-17
 
 ### Fixed

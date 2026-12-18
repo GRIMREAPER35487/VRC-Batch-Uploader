@@ -370,62 +370,60 @@ namespace Synthos.BatchUploader
 
         // ---- GUI ----
 
-        private void DrawListRows()
+        /// <summary>No avatar yet: the shared folder name, like before lists existed.</summary>
+        private void DrawSharedFolderField()
         {
-            if (_activeList == null)
+            using (new EditorGUILayout.HorizontalScope())
             {
-                // No avatar yet: the shared folder name, like before lists existed
-                using (new EditorGUILayout.HorizontalScope())
+                EditorGUILayout.LabelField("Outfits folder:", GUILayout.Width(82));
+                EditorGUI.BeginChangeCheck();
+                _outfitsParentName = EditorGUILayout.TextField(_outfitsParentName);
+                if (EditorGUI.EndChangeCheck())
                 {
-                    EditorGUILayout.LabelField("Outfits parent:", GUILayout.Width(82));
-                    EditorGUI.BeginChangeCheck();
-                    _outfitsParentName = EditorGUILayout.TextField(_outfitsParentName);
-                    if (EditorGUI.EndChangeCheck())
-                    {
-                        EditorPrefs.SetString(PREFS_PARENT_NAME, _outfitsParentName);
-                        RebuildOutfitList();
-                    }
+                    EditorPrefs.SetString(PREFS_PARENT_NAME, _outfitsParentName);
+                    RebuildOutfitList();
                 }
-                return;
             }
+        }
 
+        /// <summary>Top of the outfit list panel: list picker, new / rename / delete, its folder and release.</summary>
+        private void DrawListPaneHeader()
+        {
+            if (_activeList == null) return;
             bool busy = _isBatchUploading || _isExpressBusy || _isUpdatingDescriptions;
+            const string listTip = "Each list has its own outfits folder and its own blueprint IDs and settings, e.g. Personal and Public.";
 
             using (new EditorGUILayout.HorizontalScope())
+            using (new EditorGUI.DisabledScope(busy))
             {
-                EditorGUILayout.LabelField(new GUIContent("Outfit list:",
-                    "Each list has its own outfits folder and its own blueprint IDs and settings, e.g. Personal and Public."),
-                    GUILayout.Width(82));
+                int idx = Mathf.Max(0, _lists.IndexOf(_activeList));
+                EditorGUI.BeginChangeCheck();
+                int picked = _lists.Count <= 3
+                    ? GUILayout.Toolbar(idx, _lists.Select(l => new GUIContent(l.Name, listTip)).ToArray(), GUILayout.Height(20))
+                    : EditorGUILayout.Popup(idx, _lists.Select(l => l.Name).ToArray());
+                if (EditorGUI.EndChangeCheck() && picked != idx)
+                    SwitchList(_lists[picked]);
 
-                using (new EditorGUI.DisabledScope(busy))
+                if (GUILayout.Button(new GUIContent("+", "New outfit list"), GUILayout.Width(24), GUILayout.Height(20)))
+                    OutfitListWindow.OpenNew(this);
+
+                if (GUILayout.Button(new GUIContent("⋯", "Rename or delete this list"), GUILayout.Width(24), GUILayout.Height(20)))
                 {
-                    int idx = Mathf.Max(0, _lists.IndexOf(_activeList));
-                    EditorGUI.BeginChangeCheck();
-                    int picked = EditorGUILayout.Popup(idx, _lists.Select(l => l.Name).ToArray());
-                    if (EditorGUI.EndChangeCheck() && picked != idx)
-                        SwitchList(_lists[picked]);
-
-                    if (GUILayout.Button(new GUIContent("+", "New outfit list"), EditorStyles.miniButton, GUILayout.Width(24)))
-                        OutfitListWindow.OpenNew(this);
-
-                    if (GUILayout.Button(new GUIContent("▾", "Rename or delete this list"), EditorStyles.miniButton, GUILayout.Width(24)))
-                    {
-                        var menu = new GenericMenu();
-                        var list = _activeList;
-                        menu.AddItem(new GUIContent($"Rename \"{list.Name}\"…"), false, () => OutfitListWindow.OpenRename(this, list));
-                        if (list.Id == "")
-                            menu.AddDisabledItem(new GUIContent("Delete (the first list can't be deleted)"));
-                        else
-                            menu.AddItem(new GUIContent($"Delete \"{list.Name}\"…"), false, () => DeleteList(list));
-                        menu.ShowAsContext();
-                    }
+                    var menu = new GenericMenu();
+                    var list = _activeList;
+                    menu.AddItem(new GUIContent($"Rename \"{list.Name}\"…"), false, () => OutfitListWindow.OpenRename(this, list));
+                    if (list.Id == "")
+                        menu.AddDisabledItem(new GUIContent("Delete (the first list can't be deleted)"));
+                    else
+                        menu.AddItem(new GUIContent($"Delete \"{list.Name}\"…"), false, () => DeleteList(list));
+                    menu.ShowAsContext();
                 }
             }
 
             using (new EditorGUILayout.HorizontalScope())
             {
-                EditorGUILayout.LabelField(new GUIContent("Outfits folder:",
-                    "Name of the object under the avatar that holds this list's outfits."), GUILayout.Width(82));
+                EditorGUILayout.LabelField(new GUIContent("Outfits folder",
+                    "Name of the object under the avatar that holds this list's outfits."), GUILayout.Width(84));
                 using (new EditorGUI.DisabledScope(busy))
                 {
                     EditorGUI.BeginChangeCheck();
@@ -439,9 +437,9 @@ namespace Synthos.BatchUploader
             {
                 using (new EditorGUILayout.HorizontalScope())
                 {
-                    EditorGUILayout.LabelField(new GUIContent("New avatars:",
-                        "Release status for avatars created from this list (Express / Advanced setup)."), GUILayout.Width(82));
-                    var options = new[] { $"Defaults page ({_nsRelease})", "private", "public" };
+                    EditorGUILayout.LabelField(new GUIContent("New avatars",
+                        "Release status for avatars created from this list (Express / Advanced setup)."), GUILayout.Width(84));
+                    var options = new[] { $"Defaults tab ({_nsRelease})", "private", "public" };
                     int idx = _activeList.Release == "private" ? 1 : _activeList.Release == "public" ? 2 : 0;
                     using (new EditorGUI.DisabledScope(busy))
                     {
@@ -461,7 +459,7 @@ namespace Synthos.BatchUploader
 
             var content = new GUIContent("All lists…",
                 "Upload the included outfits of every list in one batch. While a list uploads, the other lists' folders are hidden.");
-            if (!GUILayout.Button(content, GUILayout.Width(80), GUILayout.Height(30))) return;
+            if (!GUILayout.Button(content, GUILayout.Width(80), GUILayout.Height(28))) return;
 
             var perList = _lists
                 .Select(l => (list: l, outfits: GetListOutfits(l)

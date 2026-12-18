@@ -120,8 +120,6 @@ namespace Synthos.BatchUploader
 
         // ---- Styles (lazy init) ----
         private GUIStyle _headerStyle;
-        private GUIStyle _activeRowStyle;
-        private GUIStyle _inactiveRowStyle;
         private bool     _stylesInited;
 
         // ============================================================
@@ -145,6 +143,7 @@ namespace Synthos.BatchUploader
             _uploadMode         = (UploadMode)EditorPrefs.GetInt(PREFS_UPLOAD_MODE, (int)_uploadMode);
             _linkAndroidAndIOS  = EditorPrefs.GetBool(PREFS_LINK_ANDROID_IOS, _linkAndroidAndIOS);
             _sizeLearningPass   = EditorPrefs.GetBool(PREFS_SIZE_LEARNING, true);
+            LoadLayoutPrefs();
             ScanScene();
             EditorSceneManager.sceneOpened += OnSceneOpened;
             EditorApplication.hierarchyChanged += OnHierarchyChanged;
@@ -539,112 +538,6 @@ namespace Synthos.BatchUploader
             return null;
         }
 
-        // ============================================================
-        //  GUI
-        // ============================================================
-        private void OnGUI()
-        {
-            InitStyles();
-
-            // ---- Header ----
-            EditorGUILayout.Space(8);
-            EditorGUILayout.LabelField("VRC Batch Uploader", _headerStyle);
-            EditorGUILayout.Space(4);
-
-            DrawTopBar();
-            EditorGUILayout.Space(4);
-            DrawSeparator();
-
-            DrawMainPageTabs();
-            EditorGUILayout.Space(4);
-
-            if (_mainPage == 2)
-            {
-                DrawNewOutfitSetupSection(true);
-                return;
-            }
-
-            if (_mainPage == 3)
-            {
-                if (_outfitsParent == null) DrawNoOutfitsMessage();
-                else DrawHandoffPage();
-                return;
-            }
-
-            if (_outfitsParent == null)
-            {
-                DrawNoOutfitsMessage();
-                return;
-            }
-
-            DrawOutfitPage(_mainPage == 1);
-        }
-
-        private int _mainPage; // 0 = Outfits, 1 = New Outfits, 2 = Defaults, 3 = Commission
-
-        private void DrawMainPageTabs()
-        {
-            int newCount = _outfits.Count(o => o != null && o.Go != null && string.IsNullOrWhiteSpace(o.BlueprintId));
-            string newLabel = newCount > 0 ? $"New Outfits ({newCount})" : "New Outfits";
-            _mainPage = GUILayout.Toolbar(
-                Mathf.Clamp(_mainPage, 0, 3),
-                new[] { "Outfits", newLabel, "Defaults", "Commission" },
-                GUILayout.Height(24));
-        }
-
-        private void DrawOutfitPage(bool setupOnly)
-        {
-            var visibleOutfits = setupOnly
-                ? _outfits.Where(o => o != null && o.Go != null && string.IsNullOrWhiteSpace(o.BlueprintId)).ToList()
-                : _outfits;
-
-            if (setupOnly)
-            {
-                if (visibleOutfits.Count == 0)
-                {
-                    EditorGUILayout.HelpBox(
-                        "All detected outfits already have a Blueprint ID. New outfits will appear here until their first upload is configured.",
-                        MessageType.Info);
-                }
-                else
-                {
-                    EditorGUILayout.HelpBox(
-                        "These outfits still need their first upload. Use Express for the saved defaults or Advanced for a one-time override.",
-                        MessageType.Info);
-                }
-            }
-
-            // ---- Outfit list header ----
-            using (new EditorGUILayout.HorizontalScope())
-            {
-                EditorGUILayout.LabelField(
-                    setupOnly
-                        ? $"New outfits ({visibleOutfits.Count})  —  parent: \"{_outfitsParent.name}\""
-                        : $"Outfits ({_outfits.Count})  —  parent: \"{_outfitsParent.name}\"",
-                    EditorStyles.boldLabel);
-                GUILayout.FlexibleSpace();
-
-                using (new EditorGUI.DisabledScope(setupOnly || _isBatchUploading || _isExpressBusy))
-                {
-                    EditorGUILayout.LabelField("Include in batch:", EditorStyles.miniLabel, GUILayout.Width(96));
-                    if (GUILayout.Button("All", EditorStyles.miniButton, GUILayout.Width(40)))
-                        SetAllOutfitsIncluded(true);
-                    if (GUILayout.Button("None", EditorStyles.miniButton, GUILayout.Width(44)))
-                        SetAllOutfitsIncluded(false);
-                }
-            }
-            EditorGUILayout.Space(4);
-
-            _scroll = EditorGUILayout.BeginScrollView(_scroll, GUILayout.ExpandHeight(true));
-            for (int i = 0; i < visibleOutfits.Count; i++)
-                DrawOutfitRow(visibleOutfits[i]);
-            EditorGUILayout.EndScrollView();
-
-            DrawSeparator();
-            DrawBatchSection();
-            EditorGUILayout.Space(4);
-        }
-
         private void SetAllOutfitsIncluded(bool included)
         {
             foreach (var o in _outfits)
@@ -655,10 +548,9 @@ namespace Synthos.BatchUploader
             }
         }
 
-        // ---- Top bar ----
-        private void DrawTopBar()
+        // ---- Setup drawer: mode, avatars, Base Version ----
+        private void DrawSetupDrawer()
         {
-            // Mode selection Toolbar
             using (new EditorGUILayout.HorizontalScope())
             {
                 EditorGUILayout.LabelField("Mode:", GUILayout.Width(82));
@@ -668,22 +560,6 @@ namespace Synthos.BatchUploader
                 {
                     EditorPrefs.SetInt(PREFS_UPLOAD_MODE, (int)_uploadMode);
                     ScanScene();
-                }
-
-                if (GUILayout.Button("↺", EditorStyles.miniButton, GUILayout.Width(24)))
-                    ScanScene();
-
-                var activeAvs = GetActivePlatformAvatars();
-                if (activeAvs.Count > 0)
-                {
-                    var restoreContent = new GUIContent("Restore Base",
-                        "Restore the base materials and blendshapes that the active outfit's overrides replaced.");
-                    if (GUILayout.Button(restoreContent, EditorStyles.miniButton, GUILayout.Width(90)))
-                    {
-                        RevertActiveOverrides(true);
-                        SetStatus("Restored base materials and blendshapes.", MessageType.Info);
-                        Repaint();
-                    }
                 }
             }
 
@@ -830,8 +706,8 @@ namespace Synthos.BatchUploader
                 }
             }
 
-            // Outfit list + its folder
-            DrawListRows();
+            // No avatar yet: the shared outfits folder name (lists are set up in the outfit list panel)
+            if (_activeList == null) DrawSharedFolderField();
 
             // Base Version
             string mainId = GetMainBlueprintId();
@@ -1111,101 +987,19 @@ namespace Synthos.BatchUploader
                 EditorGUILayout.HelpBox(
                     _avatarsInScene.Count == 0
                         ? "No avatar with a VRCAvatarDescriptor found in the scene.\nOpen your avatar scene and click ↺."
-                        : "Select avatar root(s) in the field(s) above.",
+                        : "Select avatar root(s) in the setup panel above.",
                     MessageType.Warning);
             else
-                EditorGUILayout.HelpBox(
-                    $"No child named \"{_outfitsParentName}\" found under active avatar root(s).\n" +
-                    (HasMultipleLists
-                        ? "Check this list's outfits folder name above, or pick another list."
-                        : "Check the outfits folder name above."),
-                    MessageType.Warning);
-        }
-
-        // ---- Per-outfit row ----
-        private void DrawOutfitRow(OutfitEntry entry)
-        {
-            if (entry.Go == null) return;
-            bool isActive = entry.Go.CompareTag("Untagged");
-
-            var rowStyle = isActive ? _activeRowStyle : _inactiveRowStyle;
-            using (new EditorGUILayout.VerticalScope(rowStyle))
             {
-                // Row 1: name + status + buttons
-                using (new EditorGUILayout.HorizontalScope())
-                {
-                    string icon = isActive ? "●" : "○";
-                    EditorGUILayout.LabelField($"{icon}  {entry.Name}", EditorStyles.boldLabel, GUILayout.ExpandWidth(true));
-
-                    string tagText = entry.Go.tag;
-                    var tagColor   = isActive ? Color.green : Color.gray;
-                    var oldColor   = GUI.color;
-                    GUI.color      = tagColor;
-                    EditorGUILayout.LabelField(tagText, GUILayout.Width(80));
-                    GUI.color      = oldColor;
-
-                    using (new EditorGUI.DisabledScope(_isBatchUploading))
-                    {
-                        if (GUILayout.Button("Select", GUILayout.Width(60)))
-                            ActivateOutfit(entry);
-
-                        if (GUILayout.Button("Ping", GUILayout.Width(44)))
-                        {
-                            EditorGUIUtility.PingObject(entry.Go);
-                            Selection.activeGameObject = entry.Go;
-                        }
-                    }
-                }
-
-                // Row 2: Blueprint ID + Upload button
-                using (new EditorGUILayout.HorizontalScope())
-                {
-                    EditorGUILayout.LabelField("Blueprint ID:", GUILayout.Width(82));
-                    EditorGUI.BeginChangeCheck();
-                    entry.BlueprintId = EditorGUILayout.TextField(entry.BlueprintId ?? "", GUILayout.ExpandWidth(true));
-                    if (EditorGUI.EndChangeCheck())
-                        SaveOutfitSettings(entry);
-
-                    using (new EditorGUI.DisabledScope(_isBatchUploading || string.IsNullOrWhiteSpace(entry.BlueprintId)))
-                    {
-                        if (GUILayout.Button("Upload", GUILayout.Width(56)))
-                        {
-                            ActivateOutfit(entry);
-                            _ = StartBatchAsync(new List<OutfitEntry> { entry }, isDirectUpload: true);
-                        }
-                    }
-                }
-
-                if (string.IsNullOrWhiteSpace(entry.BlueprintId))
-                {
-                    DrawInlineNewOutfitButtons(entry);
-                }
-
-                // Row 3: batch include toggle
-                using (new EditorGUILayout.HorizontalScope())
-                {
-                    EditorGUI.BeginChangeCheck();
-                    entry.IncludeInBatch = EditorGUILayout.ToggleLeft("Include in batch upload", entry.IncludeInBatch, GUILayout.Width(160));
-                    if (EditorGUI.EndChangeCheck())
-                        SaveOutfitSettings(entry);
-                    
-                    GUILayout.FlexibleSpace();
-                    
-                    EditorGUI.BeginChangeCheck();
-                    entry.BuildWindows = EditorGUILayout.ToggleLeft("Win", entry.BuildWindows, GUILayout.Width(45));
-                    entry.BuildAndroid = EditorGUILayout.ToggleLeft("And", entry.BuildAndroid, GUILayout.Width(45));
-                    entry.BuildIOS     = EditorGUILayout.ToggleLeft("iOS", entry.BuildIOS, GUILayout.Width(40));
-                    if (EditorGUI.EndChangeCheck())
-                    {
-                        SaveOutfitSettings(entry);
-                    }
-                }
-
-                // Row 4: blendshape foldout
-                DrawBlendShapeFoldout(entry);
-                DrawMaterialFoldout(entry);
+                string folder = _activeList != null ? _activeList.Folder : _outfitsParentName;
+                string where = _page == 0 ? "in the outfit list panel" : "on the Outfits tab";
+                EditorGUILayout.HelpBox(
+                    $"No child named \"{folder}\" found under the active avatar root(s).\n" +
+                    (HasMultipleLists
+                        ? $"Check this list's Outfits folder {where}, or pick another list."
+                        : $"Check the Outfits folder {where}."),
+                    MessageType.Warning);
             }
-            EditorGUILayout.Space(2);
         }
 
         // ---- Material foldout ----
@@ -1509,125 +1303,6 @@ namespace Synthos.BatchUploader
                     SaveBlendShapes(entry);
                     Repaint();
                 }
-            }
-        }
-
-        // ---- Batch section ----
-        private void DrawBatchSection()
-        {
-            int ready = _outfits.Count(o => o.IncludeInBatch && !string.IsNullOrWhiteSpace(o.BlueprintId));
-
-            using (new EditorGUILayout.HorizontalScope())
-            {
-                EditorGUILayout.LabelField("Batch Upload", EditorStyles.boldLabel, GUILayout.Width(95));
-                GUILayout.FlexibleSpace();
-
-                EditorGUI.BeginChangeCheck();
-                var resetContent = new GUIContent("Reset to 1st outfit", "Resets avatar to the first outfit in the list when batch uploads complete.");
-                _resetToFirstOutfit = EditorGUILayout.ToggleLeft(resetContent, _resetToFirstOutfit, GUILayout.Width(125));
-                if (EditorGUI.EndChangeCheck())
-                    EditorPrefs.SetBool(PREFS_RESET_TO_FIRST, _resetToFirstOutfit);
-
-                EditorGUI.BeginChangeCheck();
-                var proceedContent = new GUIContent("Proceed on error", "If an outfit fails, log a warning and continue uploading the rest of the queue instead of halting the batch.");
-                _proceedOnError = EditorGUILayout.ToggleLeft(proceedContent, _proceedOnError, GUILayout.Width(120));
-                if (EditorGUI.EndChangeCheck())
-                    EditorPrefs.SetBool(PREFS_PROCEED_ON_ERROR, _proceedOnError);
-
-                EditorGUI.BeginChangeCheck();
-                var soundContent = new GUIContent("Play Sound on Finish", "Play completion chime when uploads finish.");
-                _soundEnabled = EditorGUILayout.ToggleLeft(soundContent, _soundEnabled, GUILayout.Width(145));
-                if (EditorGUI.EndChangeCheck())
-                    EditorPrefs.SetBool(PREFS_SOUND_ENABLED, _soundEnabled);
-
-                EditorGUI.BeginChangeCheck();
-                var errSoundContent = new GUIContent("Play Sound on Error", "Play an audible alert tone immediately if an avatar encounters a build or upload error.");
-                _errorSoundEnabled = EditorGUILayout.ToggleLeft(errSoundContent, _errorSoundEnabled, GUILayout.Width(140));
-                if (EditorGUI.EndChangeCheck())
-                    EditorPrefs.SetBool(PREFS_ERROR_SOUND_ENABLED, _errorSoundEnabled);
-            }
-            if (SizeLearningAvailable)
-            {
-                EditorGUI.BeginChangeCheck();
-                var learningContent = new GUIContent(
-                    "Learning pass for Avatar Compressor's size limit",
-                    SizeLearningRetryAvailable
-                        ? "Avatar Compressor's \"Keep under the mobile size limit\" learns how far its size prediction is off for each " +
-                          "outfit. When an Android/iOS outfit is built without that (its first build, or it changed) and it would " +
-                          "change what is made smaller, the compressor stops the build once it has learned, and the outfit is built " +
-                          "again right away and uploaded with an exact plan. Outfits that fit easily aren't built twice."
-                        : "Before uploading an Android/iOS outfit for the first time, build it once without uploading, so Avatar " +
-                          "Compressor's \"Keep under the mobile size limit\" learns how far its size prediction is off for that " +
-                          "outfit and the upload fits closer to the limit. Only outfits it hasn't learned yet get the extra build.");
-                _sizeLearningPass = EditorGUILayout.ToggleLeft(learningContent, _sizeLearningPass);
-                if (EditorGUI.EndChangeCheck())
-                    EditorPrefs.SetBool(PREFS_SIZE_LEARNING, _sizeLearningPass);
-            }
-            EditorGUILayout.LabelField(
-                $"{ready} outfit(s) ready  (have a Blueprint ID + \"Include in batch\" checked)",
-                EditorStyles.miniLabel);
-            EditorGUILayout.Space(4);
-
-            using (new EditorGUILayout.HorizontalScope())
-            {
-                if (!_isBatchUploading)
-                {
-                    using (new EditorGUI.DisabledScope(ready == 0))
-                    {
-                        Color oldColor = GUI.backgroundColor;
-                        bool isSuccess = (_statusMessage.StartsWith("Queue complete") || _statusMessage.StartsWith("Upload complete")) && _statusType == MessageType.Info;
-                        if (isSuccess) GUI.backgroundColor = new Color(0.2f, 0.8f, 0.2f);
-
-                        string allLabel = HasMultipleLists && _activeList != null
-                            ? $"Batch Upload {_activeList.Name} ({ready})"
-                            : $"Batch Upload All ({ready})";
-                        if (GUILayout.Button(allLabel, GUILayout.Height(30)))
-                        {
-                            var batch = _outfits.Where(o => o.IncludeInBatch && !string.IsNullOrWhiteSpace(o.BlueprintId)).ToList();
-                            _ = StartBatchAsync(batch, isDirectUpload: false);
-                        }
-
-                        GUI.backgroundColor = oldColor;
-                    }
-
-                    // Opt-in: every list in one batch (never the default button)
-                    using (new EditorGUI.DisabledScope(_isExpressBusy || _isUpdatingDescriptions))
-                        DrawUploadAllListsButton();
-                }
-                else
-                {
-                    float progress = _batchTotal > 0 ? ((float)_batchIndex + _batchSubProgress) / _batchTotal : 0f;
-                    Rect r = EditorGUILayout.GetControlRect(GUILayout.Height(30), GUILayout.ExpandWidth(true));
-
-                    // Determine current platform from queue to tint progress bar
-                    VRCPlatform currentPlat = GetCurrentPlatform();
-                    string queueStr = SessionState.GetString(SESSION_BATCH_QUEUE, "");
-                    if (!string.IsNullOrEmpty(queueStr))
-                    {
-                        string[] parts = queueStr.Split('\n')[0].Split('|');
-                        if (parts.Length >= 3 && Enum.TryParse(parts[2], out VRCPlatform parsedPlat))
-                            currentPlat = parsedPlat;
-                    }
-
-                    Color oldColor = GUI.color;
-                    if (currentPlat == VRCPlatform.Android) GUI.color = new Color(0.65f, 1.0f, 0.65f); // Brighter Green
-                    if (currentPlat == VRCPlatform.iOS)     GUI.color = new Color(0.8f, 0.85f, 0.9f);   // Light Silver-Blue
-                    if (currentPlat == VRCPlatform.Windows) GUI.color = new Color(0.65f, 0.85f, 1.0f); // Brighter Blue
-
-                    EditorGUI.ProgressBar(r, progress, $"Uploading {_batchIndex + 1} / {_batchTotal} ({currentPlat})…");
-                    GUI.color      = oldColor;
-
-                    if (GUILayout.Button("Cancel", GUILayout.Width(66), GUILayout.Height(30)))
-                    {
-                        RequestCancelBatch();
-                    }
-                }
-            }
-
-            if (!string.IsNullOrEmpty(_statusMessage))
-            {
-                EditorGUILayout.Space(2);
-                EditorGUILayout.HelpBox(_statusMessage, _statusType);
             }
         }
 
@@ -3209,28 +2884,7 @@ namespace Synthos.BatchUploader
                 alignment = TextAnchor.MiddleLeft
             };
 
-            _activeRowStyle = new GUIStyle(EditorStyles.helpBox)
-            {
-                padding = new RectOffset(6, 6, 4, 4),
-                margin  = new RectOffset(0, 0, 0, 0),
-                normal  = { background = MakeTex(2, 2, new Color(0.15f, 0.45f, 0.15f, 0.35f)) }
-            };
-
-            _inactiveRowStyle = new GUIStyle(EditorStyles.helpBox)
-            {
-                padding = new RectOffset(6, 6, 4, 4),
-                margin  = new RectOffset(0, 0, 0, 0)
-            };
-        }
-
-        private static Texture2D MakeTex(int w, int h, Color col)
-        {
-            var pix = new Color[w * h];
-            for (int i = 0; i < pix.Length; i++) pix[i] = col;
-            var t = new Texture2D(w, h);
-            t.SetPixels(pix);
-            t.Apply();
-            return t;
+            InitLayoutStyles();
         }
 
         // ============================================================

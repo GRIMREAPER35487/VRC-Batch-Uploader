@@ -299,35 +299,31 @@ namespace Synthos.BatchUploader
                 SaveNewSetupDefaults();
         }
 
-        /// <summary>Drawn inside the normal outfit row when the outfit has no
-        /// Blueprint ID yet - gives the Express / Advanced first-time-setup buttons right there.</summary>
-        private void DrawInlineNewOutfitButtons(OutfitEntry entry)
+        /// <summary>Card in the outfit detail panel for an outfit with no Blueprint ID yet: the Advanced
+        /// first-time setup (one-time changes to the defaults). Express setup sits in the detail header.</summary>
+        private void DrawAdvancedSetupCard(OutfitEntry entry)
         {
             LoadNewSetupDefaults();
 
-            using (new EditorGUILayout.HorizontalScope())
+            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
             {
-                EditorGUILayout.LabelField("First-time setup:", GUILayout.Width(110));
-
+                bool open = _nsAdvancedOutfit == entry.Name;
+                bool now;
                 using (new EditorGUI.DisabledScope(_isBatchUploading || _isExpressBusy))
+                    now = EditorGUILayout.Foldout(open,
+                        new GUIContent("Advanced setup (change the defaults for this upload)",
+                            "Express setup uses the New Avatar Defaults tab. Open this to change the name, description, " +
+                            "release, content warnings or thumbnail for this outfit's first upload only."),
+                        true);
+                if (now != open)
                 {
-                    var old = GUI.backgroundColor;
-                    GUI.backgroundColor = new Color(0.4f, 0.75f, 1f);
-                    if (GUILayout.Button("Express setup", GUILayout.Height(22)))
-                        _ = ExpressSetupAsync(entry);
-                    GUI.backgroundColor = old;
-
-                    bool advOpen = _nsAdvancedOutfit == entry.Name;
-                    if (GUILayout.Button(advOpen ? "Advanced [-]" : "Advanced [+]", GUILayout.Width(110), GUILayout.Height(22)))
-                    {
-                        _nsAdvancedOutfit = advOpen ? null : entry.Name;
-                        if (_nsAdvancedOutfit == entry.Name) EnsureDraft(entry);
-                    }
+                    _nsAdvancedOutfit = now ? entry.Name : null;
+                    if (now) EnsureDraft(entry);
                 }
-            }
 
-            if (_nsAdvancedOutfit == entry.Name)
-                DrawAdvancedPanel(entry);
+                if (_nsAdvancedOutfit == entry.Name)
+                    DrawAdvancedPanel(entry);
+            }
         }
 
         /// <summary>Drops the Express/Advanced drafts when avatar switches or resets.</summary>

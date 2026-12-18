@@ -98,23 +98,27 @@ Once started, the entire queue runs completely unattended—automatically handli
 - In the Unity menu bar, navigate to **Window** → **Synthos** → **Batch Uploader** or **Tools** → **Synthos** → **Batch Uploader**.
 
 ### 3. Tool Configuration
+The window has a header with your setup, then the **Outfits**, **New Avatar Defaults** and **Commission** tabs. On the Outfits tab the outfit list is on the left and the selected outfit on the right, with the batch buttons at the bottom. Click the setup summary in the header to open the setup panel (it opens on its own until an avatar is set).
+
 1. **Upload Mode:**
    - **Single Avatar:** For uploading an avatar to the active build target.
    - **Same Project:** Synchronizes separate PC, Android, and iOS avatar root hierarchies within one scene.
 2. **Avatar Roots:** Assign your avatar root GameObject(s). If only one avatar is present in the scene, it will be auto-detected.
 3. **Avatar Skin:** Assign the `SkinnedMeshRenderer` containing body or outfit blendshapes (auto-detected).
-4. **Outfits Folder:** Enter the name of your outfits parent container (default: `Outfits`).
+4. **Outfits Folder:** At the top of the outfit list, enter the name of your outfits parent container (default: `Outfits`).
 
 #### Outfit lists (Personal and Public)
 Use lists when the same avatar has two sets of uploads, for example private outfits for yourself and public versions for everyone.
 1. Put each set in its own folder under the avatar, for example `Outfits Personal` and `Outfits Public`.
-2. Click **+** next to **Outfit list** and give the new list a name and its folder. Your existing setup stays as the first list (rename it from the **▾** menu).
+2. Click **+** next to the list buttons at the top of the outfit list and give the new list a name and its folder. Your existing setup stays as the first list (rename it from the **⋯** menu).
 3. Each list keeps its own blueprint IDs and settings, even for outfits with the same name, so Personal and Public upload to separate avatars on VRChat.
 4. **New avatars** sets the release status (private or public) for avatars created from that list with Express or Advanced setup.
 - The window shows one list at a time. Switching lists, selecting an outfit or uploading shows that list's folder and tags the other lists' folders `EditorOnly` (and disables them), so a Public upload never contains Personal outfits.
 - **Batch Upload** uploads the active list only. **All lists…** next to it uploads every list in one batch after a confirmation, and warns if two lists share a blueprint ID. When it finishes, the window's list is shown again.
 
 ### 4. Configuring Outfits
+Click an outfit in the list to show its settings on the right. Use the search box and the **Show** filter (All, Ready, New outfits, Not in batch) to find outfits in a long list.
+
 1. **Blueprint ID:** For each detected outfit, paste its unique VRChat Blueprint ID (`avtr_...`).
 2. **Target Platforms:** Check **Win**, **And**, and/or **iOS** to define which platforms each outfit should build for.
 3. **Blendshape Overrides:**
@@ -129,7 +133,7 @@ Use lists when the same avatar has two sets of uploads, for example private outf
 ### 5. Inspecting & Uploading
 - **Select Button:** Activates a single outfit in the scene (sets tags to `Untagged` / `EditorOnly`, updates the PipelineManager ID, and applies blendshapes and material overrides) for inspection without building.
 - **Upload Button:** Directly builds and uploads that specific outfit to the active platform.
-- **Batch Upload All:** Sequentially builds and uploads every outfit marked with **"Include in batch"**. Prompts for SDK confirmation once at the start and runs the full multi-platform queue unattended, playing a completion chime when finished.
+- **Batch Upload All:** At the bottom of the window. **Options** next to it holds reset to 1st outfit, proceed on error, the sounds and the learning pass. Sequentially builds and uploads every outfit marked with **"Include in batch"**. Prompts for SDK confirmation once at the start and runs the full multi-platform queue unattended, playing a completion chime when finished.
 
 ### 6. Commissions: Building for Someone Else
 The **Commission** tab lets you build an avatar for a client without needing their VRChat login. You build it in your own project with all your usual tools, the client uploads it to their own account, and neither of you shares a password.
