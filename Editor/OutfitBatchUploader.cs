@@ -1871,6 +1871,10 @@ namespace Synthos.BatchUploader
                 // Save to new settings file immediately so it persists across reloads
                 SaveOutfitSettings(entry);
             }
+
+            // Sections with something in them start open; once open or closed by hand they stay that way
+            entry.BlendShapeExpanded = entry.BlendShapes.Count > 0;
+            entry.MaterialExpanded   = entry.MaterialOverrides != null && entry.MaterialOverrides.Count > 0;
         }
 
         private static void SaveBlendShapes(OutfitEntry entry)
