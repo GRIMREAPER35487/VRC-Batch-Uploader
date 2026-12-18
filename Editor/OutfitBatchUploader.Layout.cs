@@ -42,6 +42,7 @@ namespace Synthos.BatchUploader
         [NonSerialized] private GUIStyle _detailTitleStyle;
         [NonSerialized] private GUIStyle _rowLabelStyle;
         [NonSerialized] private GUIStyle _rowSelectedLabelStyle;
+        [NonSerialized] private GUIStyle _rowActiveBadgeStyle;
 
         private static readonly Color ActiveGreen = new Color(0.37f, 0.77f, 0.42f);
 
@@ -63,6 +64,12 @@ namespace Synthos.BatchUploader
             _rowLabelStyle = new GUIStyle(EditorStyles.label) { clipping = TextClipping.Clip };
             _rowSelectedLabelStyle = new GUIStyle(EditorStyles.boldLabel) { clipping = TextClipping.Clip };
             _rowSelectedLabelStyle.normal.textColor = Color.white;
+            _rowActiveBadgeStyle = new GUIStyle(EditorStyles.miniBoldLabel)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                padding = new RectOffset(0, 0, 0, 0)
+            };
+            _rowActiveBadgeStyle.normal.textColor = Color.white;
         }
 
         // ============================================================
@@ -366,10 +373,10 @@ namespace Synthos.BatchUploader
             Rect selectRect = new Rect(x, row.y + 3f, 46f, 16f);
             if (isActive)
             {
-                oldColor = GUI.contentColor;
-                GUI.contentColor = ActiveGreen;
-                GUI.Label(selectRect, new GUIContent("Active", "This is the active outfit in the scene"), EditorStyles.centeredGreyMiniLabel);
-                GUI.contentColor = oldColor;
+                // Solid badge so it reads on both normal and selected (blue) rows
+                if (e.type == EventType.Repaint)
+                    EditorGUI.DrawRect(selectRect, new Color(0.20f, 0.62f, 0.30f));
+                GUI.Label(selectRect, new GUIContent("Active", "This is the active outfit in the scene"), _rowActiveBadgeStyle);
             }
             else
             {

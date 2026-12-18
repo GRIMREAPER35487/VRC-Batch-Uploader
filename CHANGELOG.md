@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0-beta.6] - 2026-12-18
+
+### Fixed
+
+- The **Active** label in the outfit list was almost invisible, especially on the selected row. It's now a solid green badge with white text.
+
 ## [1.4.0-beta.5] - 2026-12-18
 
 ### Added
