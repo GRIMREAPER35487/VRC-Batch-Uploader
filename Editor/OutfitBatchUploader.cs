@@ -119,8 +119,8 @@ namespace Synthos.BatchUploader
         private double             _resumeNotBefore;
 
         // ---- Styles (lazy init) ----
-        private GUIStyle _headerStyle;
-        private bool     _stylesInited;
+        [NonSerialized] private GUIStyle _headerStyle;
+        [NonSerialized] private bool     _stylesInited;
 
         // ============================================================
         [MenuItem("Window/Synthos/Batch Uploader", priority = 40)]
@@ -2875,7 +2875,7 @@ namespace Synthos.BatchUploader
 
         private void InitStyles()
         {
-            if (_stylesInited) return;
+            if (_stylesInited && _headerStyle != null && _summaryButtonStyle != null) return;
             _stylesInited = true;
 
             _headerStyle = new GUIStyle(EditorStyles.boldLabel)

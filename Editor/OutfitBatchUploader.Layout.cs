@@ -38,10 +38,10 @@ namespace Synthos.BatchUploader
         [NonSerialized] private bool   _setupOpen;
         [NonSerialized] private float  _detailWidth;
 
-        private GUIStyle _summaryButtonStyle;
-        private GUIStyle _detailTitleStyle;
-        private GUIStyle _rowLabelStyle;
-        private GUIStyle _rowSelectedLabelStyle;
+        [NonSerialized] private GUIStyle _summaryButtonStyle;
+        [NonSerialized] private GUIStyle _detailTitleStyle;
+        [NonSerialized] private GUIStyle _rowLabelStyle;
+        [NonSerialized] private GUIStyle _rowSelectedLabelStyle;
 
         private static readonly Color ActiveGreen = new Color(0.37f, 0.77f, 0.42f);
 
