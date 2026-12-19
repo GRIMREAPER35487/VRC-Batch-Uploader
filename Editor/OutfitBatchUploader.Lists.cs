@@ -165,7 +165,15 @@ namespace Synthos.BatchUploader
             ResetNewSetupUiState();
             RebuildOutfitList();
             ShowActiveListFolder();
-            SetStatus($"Switched to the \"{list.Name}\" list.", MessageType.Info);
+
+            // The overrides that came off belonged to the old list. Put this list's active outfit back
+            // together: its material swaps, blendshapes and Blueprint ID
+            var current = _outfits.FirstOrDefault(o => o != null && o.Go != null && o.Go.CompareTag("Untagged"));
+            if (current != null) ActivateOutfit(current);
+
+            SetStatus(current != null
+                ? $"Switched to the \"{list.Name}\" list. Active outfit: {current.Name}."
+                : $"Switched to the \"{list.Name}\" list.", MessageType.Info);
             Repaint();
         }
 
