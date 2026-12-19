@@ -304,10 +304,11 @@ namespace Synthos.BatchUploader
                         : "All outfits already have a Blueprint ID. New outfits show here until their first upload.",
                     EditorStyles.wordWrappedMiniLabel);
 
+            DrawMultiSelectBar();
             EditorGUILayout.Space(2);
             _scroll = EditorGUILayout.BeginScrollView(_scroll, GUILayout.ExpandHeight(true));
             foreach (var o in visible)
-                DrawListRow(o, o == selected);
+                DrawListRow(o, o == selected || IsMultiSelected(o), visible);
             if (visible.Count == 0)
                 EditorGUILayout.LabelField(all.Count == 0 ? "This folder has no outfits." : "No outfits match.",
                     EditorStyles.centeredGreyMiniLabel);
@@ -330,8 +331,9 @@ namespace Synthos.BatchUploader
                 .ToList();
         }
 
-        /// <summary>One clickable row: batch checkbox, active dot, name, New badge, platforms.</summary>
-        private void DrawListRow(OutfitEntry entry, bool selected)
+        /// <summary>One clickable row: batch checkbox, active dot, name, New badge, platforms.
+        /// Shift+click picks a range and Ctrl+click adds one, for Batch Upload.</summary>
+        private void DrawListRow(OutfitEntry entry, bool selected, List<OutfitEntry> visible)
         {
             Rect row = GUILayoutUtility.GetRect(10f, 22f, GUILayout.ExpandWidth(true));
             var e = Event.current;
@@ -407,14 +409,16 @@ namespace Synthos.BatchUploader
 
             if (e.type == EventType.MouseDown && e.button == 0 && row.Contains(e.mousePosition) && !tog.Contains(e.mousePosition))
             {
-                SelectOutfitInList(entry);
+                bool modifier = e.shift || e.control || e.command;
+                HandleRowClick(entry, visible, e);
                 // Double-click: also make it the active outfit in the scene
-                if (e.clickCount == 2 && !isActive && !_isBatchUploading) ActivateOutfit(entry);
+                if (!modifier && e.clickCount == 2 && !isActive && !_isBatchUploading) ActivateOutfit(entry);
                 GUI.FocusControl(null);
                 e.Use();
             }
             else if (e.type == EventType.ContextClick && row.Contains(e.mousePosition))
             {
+                if (!IsMultiSelected(entry)) ClearMultiSelect();
                 SelectOutfitInList(entry);
                 ShowOutfitContextMenu(entry);
                 e.Use();
@@ -654,7 +658,8 @@ namespace Synthos.BatchUploader
         // ============================================================
         private void DrawBatchFooter()
         {
-            int ready = _outfits.Count(o => o != null && IsReady(o) && OutfitInBatchScope(o));
+            var batchTargets = BatchTargets(out bool fromPicked);
+            int ready = batchTargets.Count;
 
             DrawSeparator();
 
@@ -677,10 +682,11 @@ namespace Synthos.BatchUploader
                 {
                     using (new EditorGUILayout.VerticalScope(GUILayout.ExpandWidth(true)))
                     {
-                        string where = HasMultipleLists && _activeList != null ? $" in {_activeList.Name}" : "";
+                        string where = fromPicked ? " of the picked" : HasMultipleLists && _activeList != null ? $" in {_activeList.Name}" : "";
                         string side = BatchPlatformScope == BatchPlatforms.All ? "" : $" ({BatchPlatformsLabel(BatchPlatformScope)})";
                         GUILayout.Label(new GUIContent($"{ready} outfit(s) ready{where}{side}",
-                            "Outfits with a Blueprint ID and \"Include in batch\" checked" +
+                            (fromPicked ? "Picked outfits with a Blueprint ID (Include in batch doesn't apply)"
+                                        : "Outfits with a Blueprint ID and \"Include in batch\" checked") +
                             (side.Length > 0 ? ", that upload to this side" : "")), EditorStyles.boldLabel);
                         GUILayout.Label(BatchOptionsSummary(), EditorStyles.miniLabel);
                     }
@@ -701,13 +707,14 @@ namespace Synthos.BatchUploader
                                          _statusType == MessageType.Info;
                         if (isSuccess) GUI.backgroundColor = new Color(0.2f, 0.8f, 0.2f);
 
-                        string label = HasMultipleLists && _activeList != null
+                        string label = fromPicked
+                            ? $"Batch Upload Picked{BatchPlatformsTag} ({ready})"
+                            : HasMultipleLists && _activeList != null
                             ? $"Batch Upload {_activeList.Name}{BatchPlatformsTag} ({ready})"
                             : $"Batch Upload All{BatchPlatformsTag} ({ready})";
                         if (GUILayout.Button(label, GUILayout.MinWidth(150), GUILayout.Height(28)))
                         {
-                            var batch = _outfits.Where(o => o != null && IsReady(o) && OutfitInBatchScope(o)).ToList();
-                            _ = StartBatchAsync(batch, isDirectUpload: false);
+                            _ = StartBatchAsync(batchTargets, isDirectUpload: false);
                         }
 
                         GUI.backgroundColor = oldColor;

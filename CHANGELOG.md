@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0-beta.12] - 2026-12-19
+
+### Added
+
+- **Pick outfits for Batch Upload.** Shift+click picks a range in the outfit list and Ctrl+click (Cmd on Mac) adds or removes one. With two or more picked, **Batch Upload Picked (n)** uploads only those, even with Include in batch unticked, as long as they have a Blueprint ID. The ▾ side choice still applies. A plain click, **Clear** or Esc goes back to the whole list, and switching lists clears the picks.
+
 ## [1.4.0-beta.11] - 2026-12-18
 
 ### Added
