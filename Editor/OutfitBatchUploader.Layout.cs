@@ -669,6 +669,8 @@ namespace Synthos.BatchUploader
 
             DrawBaseVersionRow();
 
+            if (!_isBatchUploading && DrawExpressQueueFooter()) { EditorGUILayout.Space(4); return; }
+
             using (new EditorGUILayout.HorizontalScope())
             {
                 if (!_isBatchUploading)
@@ -683,6 +685,8 @@ namespace Synthos.BatchUploader
 
                     if (GUILayout.Button(_batchOptionsOpen ? "Options ▴" : "Options ▾", GUILayout.Width(80), GUILayout.Height(28)))
                         _batchOptionsOpen = !_batchOptionsOpen;
+
+                    DrawSetUpNewButton();
 
                     // Opt-in: every list in one batch (never the default button)
                     using (new EditorGUI.DisabledScope(_isExpressBusy || _isUpdatingDescriptions))

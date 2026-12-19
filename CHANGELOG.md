@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0-beta.10] - 2026-12-18
+
+### Added
+
+- **Set up new (n)** next to Batch Upload. It does the first upload for every outfit in the list that has no Blueprint ID yet, running Express setup on each in turn with the New Avatar Defaults after one confirmation. Outfits with Include in batch unticked are skipped. **Stop** finishes the current outfit and leaves the rest. It carries on after a domain reload, and stops if the SDK is closed, you log out or the list changes. When it's done, the status line lists what was set up, what failed and what wasn't started.
+
 ## [1.4.0-beta.9] - 2026-12-18
 
 ### Fixed

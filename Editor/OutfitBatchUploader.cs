@@ -167,6 +167,10 @@ namespace Synthos.BatchUploader
             {
                 EditorApplication.update += HandleFinishedBatch;
             }
+
+            // Setting up several new outfits: carry on with the next one
+            if (!SessionState.GetBool(SESSION_BATCH_ACTIVE, false))
+                TryResumeExpressQueue();
         }
 
         private void OnDisable()
