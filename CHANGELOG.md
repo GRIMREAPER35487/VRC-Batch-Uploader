@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0-beta.11] - 2026-12-18
+
+### Added
+
+- **▾ next to Batch Upload** picks which side to upload: All platforms, Just PC (Windows) or Just Mobile (Android and iOS). The button, the ready count and the options line show the choice, and it's remembered. Each outfit still uploads only to its ticked platforms. **All lists…** uses the same choice. An outfit's own Upload and Set up new ignore it.
+
 ## [1.4.0-beta.10] - 2026-12-18
 
 ### Added

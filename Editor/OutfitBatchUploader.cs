@@ -2204,18 +2204,60 @@ namespace Synthos.BatchUploader
                 return;
             }
 
+            VRCPlatform currentPlatform = GetCurrentPlatform();
+            var queue = BuildBatchQueue(targetOutfits, isDirectUpload, currentPlatform, out int learningBuilds);
+
+            if (queue.Count == 0)
+            {
+                SetStatus(!isDirectUpload && BatchPlatformScope != BatchPlatforms.All
+                    ? $"None of these outfits upload to {(BatchPlatformScope == BatchPlatforms.PC ? "PC" : "Android or iOS")}. Tick the platform on them, or pick another side with ▾ next to Batch Upload."
+                    : "No platforms configured for the target outfits.", MessageType.Warning);
+                return;
+            }
+
+            // Save queue into Domain-Reload-proof SessionState
+            SessionState.SetString(SESSION_BATCH_QUEUE, string.Join("\n", queue));
+            SessionState.SetInt(SESSION_BATCH_TOTAL, queue.Count);
+            SessionState.SetInt(SESSION_BATCH_INDEX, 0);
+            SessionState.SetBool(SESSION_BATCH_ACTIVE, true);
+            SessionState.SetBool(SESSION_IS_DIRECT_UPLOAD, isDirectUpload);
+            SessionState.SetBool(SESSION_PROCEED_ON_ERROR, _proceedOnError);
+            SessionState.SetString(SESSION_SKIPPED, "");
+            SessionState.SetString(SESSION_SIZE_ADJUSTED, "");
+            SessionState.SetInt(SESSION_LEARNING_BUILDS, learningBuilds);
+            SessionState.SetBool(COMPRESSOR_REPORT_READER, true);
+            SessionState.SetBool(COMPRESSOR_RETRY_READER, _sizeLearningPass && SizeLearningRetryAvailable);
+            SessionState.SetBool(COMPRESSOR_RETRY_REQUESTED, false);
+            SessionState.SetInt(SESSION_RETRIED_INDEX, -1);
+            SessionState.SetString(COMPRESSOR_REPORTS, "");
+            SessionState.SetString(SESSION_INITIAL_PLATFORM, currentPlatform.ToString());
+            SessionState.SetString(SESSION_BATCH_VERSION, _avatarVersion); // Capture the version from UI
+            // Several lists in one batch: name outfits "List / Outfit" in the status and summary
+            SessionState.SetBool(SESSION_MULTI_LIST, targetOutfits.Select(o => o.ListId ?? "").Distinct().Count() > 1);
+
+            _isBatchUploading = true;
+            _cts = new CancellationTokenSource();
+            
+            _ = ProcessBatchQueueAsync();
+        }
+
+        /// <summary>The batch's steps ("name|id|platform|step|list"), grouped by platform, current platform first.</summary>
+        private List<string> BuildBatchQueue(List<OutfitEntry> targetOutfits, bool isDirectUpload, VRCPlatform currentPlatform, out int learningBuilds)
+        {
             // Build a flat queue of operations grouped by platform
             var queue = new List<string>();
             var platformOrder = new List<VRCPlatform> { VRCPlatform.Windows, VRCPlatform.Android, VRCPlatform.iOS };
             
-            VRCPlatform currentPlatform = GetCurrentPlatform();
             if (platformOrder.Contains(currentPlatform))
             {
                 platformOrder.Remove(currentPlatform);
                 platformOrder.Insert(0, currentPlatform); // Start with current platform to minimize switching
             }
 
-            int learningBuilds = 0;
+            // Batch Upload's ▾: just PC or just mobile (a single outfit's Upload always does every ticked platform)
+            if (!isDirectUpload) platformOrder.RemoveAll(p => !PlatformInBatchScope(p));
+
+            learningBuilds = 0;
             foreach (var plat in platformOrder)
             {
                 // Build-only steps go first on each platform, so the uploads after them use what was learned
@@ -2253,36 +2295,7 @@ namespace Synthos.BatchUploader
                 }
             }
 
-            if (queue.Count == 0)
-            {
-                SetStatus("No platforms configured for the target outfits.", MessageType.Warning);
-                return;
-            }
-
-            // Save queue into Domain-Reload-proof SessionState
-            SessionState.SetString(SESSION_BATCH_QUEUE, string.Join("\n", queue));
-            SessionState.SetInt(SESSION_BATCH_TOTAL, queue.Count);
-            SessionState.SetInt(SESSION_BATCH_INDEX, 0);
-            SessionState.SetBool(SESSION_BATCH_ACTIVE, true);
-            SessionState.SetBool(SESSION_IS_DIRECT_UPLOAD, isDirectUpload);
-            SessionState.SetBool(SESSION_PROCEED_ON_ERROR, _proceedOnError);
-            SessionState.SetString(SESSION_SKIPPED, "");
-            SessionState.SetString(SESSION_SIZE_ADJUSTED, "");
-            SessionState.SetInt(SESSION_LEARNING_BUILDS, learningBuilds);
-            SessionState.SetBool(COMPRESSOR_REPORT_READER, true);
-            SessionState.SetBool(COMPRESSOR_RETRY_READER, _sizeLearningPass && SizeLearningRetryAvailable);
-            SessionState.SetBool(COMPRESSOR_RETRY_REQUESTED, false);
-            SessionState.SetInt(SESSION_RETRIED_INDEX, -1);
-            SessionState.SetString(COMPRESSOR_REPORTS, "");
-            SessionState.SetString(SESSION_INITIAL_PLATFORM, currentPlatform.ToString());
-            SessionState.SetString(SESSION_BATCH_VERSION, _avatarVersion); // Capture the version from UI
-            // Several lists in one batch: name outfits "List / Outfit" in the status and summary
-            SessionState.SetBool(SESSION_MULTI_LIST, targetOutfits.Select(o => o.ListId ?? "").Distinct().Count() > 1);
-
-            _isBatchUploading = true;
-            _cts = new CancellationTokenSource();
-            
-            _ = ProcessBatchQueueAsync();
+            return queue;
         }
 
         private async Task ProcessBatchQueueAsync()

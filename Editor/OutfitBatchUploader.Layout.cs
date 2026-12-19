@@ -654,7 +654,7 @@ namespace Synthos.BatchUploader
         // ============================================================
         private void DrawBatchFooter()
         {
-            int ready = _outfits.Count(o => o != null && IsReady(o));
+            int ready = _outfits.Count(o => o != null && IsReady(o) && OutfitInBatchScope(o));
 
             DrawSeparator();
 
@@ -678,8 +678,10 @@ namespace Synthos.BatchUploader
                     using (new EditorGUILayout.VerticalScope(GUILayout.ExpandWidth(true)))
                     {
                         string where = HasMultipleLists && _activeList != null ? $" in {_activeList.Name}" : "";
-                        GUILayout.Label(new GUIContent($"{ready} outfit(s) ready{where}",
-                            "Outfits with a Blueprint ID and \"Include in batch\" checked"), EditorStyles.boldLabel);
+                        string side = BatchPlatformScope == BatchPlatforms.All ? "" : $" ({BatchPlatformsLabel(BatchPlatformScope)})";
+                        GUILayout.Label(new GUIContent($"{ready} outfit(s) ready{where}{side}",
+                            "Outfits with a Blueprint ID and \"Include in batch\" checked" +
+                            (side.Length > 0 ? ", that upload to this side" : "")), EditorStyles.boldLabel);
                         GUILayout.Label(BatchOptionsSummary(), EditorStyles.miniLabel);
                     }
 
@@ -700,16 +702,18 @@ namespace Synthos.BatchUploader
                         if (isSuccess) GUI.backgroundColor = new Color(0.2f, 0.8f, 0.2f);
 
                         string label = HasMultipleLists && _activeList != null
-                            ? $"Batch Upload {_activeList.Name} ({ready})"
-                            : $"Batch Upload All ({ready})";
+                            ? $"Batch Upload {_activeList.Name}{BatchPlatformsTag} ({ready})"
+                            : $"Batch Upload All{BatchPlatformsTag} ({ready})";
                         if (GUILayout.Button(label, GUILayout.MinWidth(150), GUILayout.Height(28)))
                         {
-                            var batch = _outfits.Where(o => o != null && IsReady(o)).ToList();
+                            var batch = _outfits.Where(o => o != null && IsReady(o) && OutfitInBatchScope(o)).ToList();
                             _ = StartBatchAsync(batch, isDirectUpload: false);
                         }
 
                         GUI.backgroundColor = oldColor;
                     }
+
+                    DrawBatchPlatformsButton();
                 }
                 else
                 {
@@ -743,6 +747,7 @@ namespace Synthos.BatchUploader
         private string BatchOptionsSummary()
         {
             var on = new List<string>();
+            if (BatchPlatformScope != BatchPlatforms.All) on.Add(BatchPlatformsLabel(BatchPlatformScope));
             if (_resetToFirstOutfit) on.Add("Reset to 1st");
             if (_proceedOnError) on.Add("Proceed on error");
             if (_soundEnabled) on.Add("Sound on finish");

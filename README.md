@@ -131,6 +131,7 @@ Click an outfit in the list to show its settings on the right. Use the search bo
    - The tool swaps them in before building and reverts to your original base materials after the upload finishes.
 
 ### 5. Inspecting & Uploading
+- **Which side (▾ next to Batch Upload):** **All platforms**, **Just PC (Windows)** or **Just Mobile (Android and iOS)**. The button and the ready count show the choice, for example "Batch Upload Public · PC (4)". It narrows the batch only: each outfit still uploads just to the platforms ticked on it, and an outfit's own **Upload** button always does every ticked platform. **All lists…** uses the same choice.
 - **Set up new (n):** Next to **Batch Upload** when the list has outfits without a Blueprint ID. It does the first upload for all of them: Express setup runs on each one in turn, with the **New Avatar Defaults**, after one confirmation. Each becomes a new avatar on VRChat from the PC build, and its new Blueprint ID is saved. Outfits with **Include in batch** unticked are skipped. **Stop** finishes the outfit that's uploading and leaves the rest. When it's done, use **Batch Upload** for the Android and iOS versions.
 - **Select Button:** Activates a single outfit in the scene (sets tags to `Untagged` / `EditorOnly`, updates the PipelineManager ID, and applies blendshapes and material overrides) for inspection without building.
   Each row in the outfit list has its own **Select** button, so you can switch outfits without opening them first. Double-clicking a row does the same.

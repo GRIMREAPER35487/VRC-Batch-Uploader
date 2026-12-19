@@ -476,7 +476,8 @@ namespace Synthos.BatchUploader
 
             var perList = _lists
                 .Select(l => (list: l, outfits: GetListOutfits(l)
-                    .Where(o => o != null && o.Go != null && o.IncludeInBatch && !string.IsNullOrWhiteSpace(o.BlueprintId))
+                    .Where(o => o != null && o.Go != null && o.IncludeInBatch && !string.IsNullOrWhiteSpace(o.BlueprintId) &&
+                                OutfitInBatchScope(o))
                     .ToList()))
                 .ToList();
             var batch = perList.SelectMany(p => p.outfits).ToList();
@@ -501,7 +502,8 @@ namespace Synthos.BatchUploader
 
             bool ok = EditorUtility.DisplayDialog(
                 "Upload all lists",
-                $"Upload every list in one batch?\n\n{lines}{warning}",
+                $"Upload every list in one batch?\n\n{lines}{warning}" +
+                (BatchPlatformScope == BatchPlatforms.All ? "" : $"\n\nSide: {BatchPlatformsLabel(BatchPlatformScope)}."),
                 "Upload all", "Cancel");
             if (!ok) return;
 
