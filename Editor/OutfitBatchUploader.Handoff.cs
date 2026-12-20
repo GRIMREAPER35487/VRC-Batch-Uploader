@@ -327,6 +327,7 @@ namespace Synthos.BatchUploader
             SessionState.SetInt(SESSION_BATCH_INDEX, 0);
             SessionState.SetBool(SESSION_BATCH_ACTIVE, true);
             SessionState.SetBool(SESSION_IS_DIRECT_UPLOAD, false);
+            BeginBackgroundUploads(isDirectUpload: true);   // handoff builds never upload
             SessionState.SetBool(SESSION_PROCEED_ON_ERROR, _proceedOnError);
             SessionState.SetString(SESSION_SKIPPED, "");
             SessionState.SetString(SESSION_SIZE_ADJUSTED, "");
@@ -504,7 +505,7 @@ namespace Synthos.BatchUploader
         /// save never runs: this runs VRCFury's pending save right after the PC build instead. Found by
         /// name, so without VRCFury (or if it changes) it only logs.
         /// </summary>
-        private static void SaveVrcFuryDesktopSync(string avatarId)
+        private static void SaveVrcFuryDesktopSync(string avatarId, string context = "Handoff")
         {
             var hook = AppDomain.CurrentDomain.GetAssemblies()
                 .Select(a => a.GetType("VF.Hooks.WhenBlueprintIdReadyHook", false))
@@ -514,8 +515,8 @@ namespace Synthos.BatchUploader
             var field = hook.GetField("callbacks", BindingFlags.NonPublic | BindingFlags.Static);
             if (!(field?.GetValue(null) is List<Action> callbacks))
             {
-                Debug.LogWarning("[OutfitBatchUploader] Handoff: couldn't save VRCFury's PC parameter layout (this VRCFury version " +
-                                 "works differently). If the client also gets Android/iOS, its parameters may not sync with PC.");
+                Debug.LogWarning($"[OutfitBatchUploader] {context}: couldn't save VRCFury's PC parameter layout (this VRCFury version " +
+                                 "works differently). The Android/iOS builds may not sync their parameters with PC.");
                 return;
             }
 
@@ -525,15 +526,15 @@ namespace Synthos.BatchUploader
             foreach (var c in pending)
             {
                 try { c(); ran++; }
-                catch (Exception ex) { Debug.LogWarning($"[OutfitBatchUploader] Handoff: a VRCFury after-upload step failed: {ex.Message}"); }
+                catch (Exception ex) { Debug.LogWarning($"[OutfitBatchUploader] {context}: a VRCFury after-upload step failed: {ex.Message}"); }
             }
 
             string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             string saved = Path.Combine(localAppData, "VRCFury", "DesktopSyncData", avatarId + ".json");
             if (File.Exists(saved))
-                Debug.Log($"[OutfitBatchUploader] Handoff: saved VRCFury's PC parameter layout for {avatarId}, so the mobile builds sync with PC.");
+                Debug.Log($"[OutfitBatchUploader] {context}: saved VRCFury's PC parameter layout for {avatarId}, so the mobile builds sync with PC.");
             else if (ran > 0)
-                Debug.LogWarning($"[OutfitBatchUploader] Handoff: ran VRCFury's after-upload steps but found no PC parameter layout for {avatarId}.");
+                Debug.LogWarning($"[OutfitBatchUploader] {context}: ran VRCFury's after-upload steps but found no PC parameter layout for {avatarId}.");
         }
 
         /// <summary>The SDK's build type (Publish while building for handoff, like an upload). Found by

@@ -747,6 +747,7 @@ namespace Synthos.BatchUploader
                     if (GUILayout.Button("Cancel", GUILayout.Width(66), GUILayout.Height(28)))
                         RequestCancelBatch();
                 }
+                DrawBackgroundUploadStatus();
             }
             EditorGUILayout.Space(4);
         }
@@ -757,6 +758,7 @@ namespace Synthos.BatchUploader
             if (BatchPlatformScope != BatchPlatforms.All) on.Add(BatchPlatformsLabel(BatchPlatformScope));
             if (_resetToFirstOutfit) on.Add("Reset to 1st");
             if (_proceedOnError) on.Add("Proceed on error");
+            if (BackgroundUploadEnabled) on.Add("Upload while building");
             if (_soundEnabled) on.Add("Sound on finish");
             if (_errorSoundEnabled) on.Add("Sound on error");
             if (SizeLearningAvailable && _sizeLearningPass) on.Add("Learning pass");
@@ -776,6 +778,8 @@ namespace Synthos.BatchUploader
                 "If an outfit fails, log a warning and continue uploading the rest of the queue instead of halting the batch."), _proceedOnError);
             if (EditorGUI.EndChangeCheck())
                 EditorPrefs.SetBool(PREFS_PROCEED_ON_ERROR, _proceedOnError);
+
+            DrawBackgroundUploadOption();
 
             EditorGUI.BeginChangeCheck();
             _soundEnabled = EditorGUILayout.ToggleLeft(new GUIContent("Play Sound on Finish",

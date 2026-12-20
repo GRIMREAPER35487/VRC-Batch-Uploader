@@ -2221,6 +2221,7 @@ namespace Synthos.BatchUploader
             SessionState.SetInt(SESSION_BATCH_INDEX, 0);
             SessionState.SetBool(SESSION_BATCH_ACTIVE, true);
             SessionState.SetBool(SESSION_IS_DIRECT_UPLOAD, isDirectUpload);
+            BeginBackgroundUploads(isDirectUpload);
             SessionState.SetBool(SESSION_PROCEED_ON_ERROR, _proceedOnError);
             SessionState.SetString(SESSION_SKIPPED, "");
             SessionState.SetString(SESSION_SIZE_ADJUSTED, "");
@@ -2318,9 +2319,21 @@ namespace Synthos.BatchUploader
                         return;
                     }
 
+                    // Background uploads: keep them going (also after a script reload) and stop on a failure
+                    if (BackgroundUploadActive)
+                    {
+                        EnsureBackgroundUploads();
+                        if (HandleBackgroundFailure()) return;
+                    }
+
                     string queueStr = SessionState.GetString(SESSION_BATCH_QUEUE, "");
                     if (string.IsNullOrWhiteSpace(queueStr))
                     {
+                        if (BackgroundUploadActive)
+                        {
+                            await DrainBackgroundUploadsAsync("before finishing");
+                            if (HandleBackgroundFailure()) return;
+                        }
                         FinishBatch();
                         return;
                     }
@@ -2342,11 +2355,18 @@ namespace Synthos.BatchUploader
 
                     if (platform != GetCurrentPlatform())
                     {
+                        // The switch reloads scripts, which would stop an upload: finish them first
+                        if (BackgroundUploadActive)
+                        {
+                            await DrainBackgroundUploadsAsync($"before switching to {platform}");
+                            if (HandleBackgroundFailure()) return;
+                        }
+
                         SetStatus($"Switching to {platform} for {outfitName}...", MessageType.Info);
                         _batchSubProgress = 0.1f;
                         Repaint();
                         
-                        if (!SwitchPlatform(platform))
+                        if (!(SwitchPlatformOverride != null ? SwitchPlatformOverride(platform) : SwitchPlatform(platform)))
                             throw new Exception($"Could not switch to {platform} - is the build support module installed?");
 
                         // IMPORTANT: The Platform Switch forces a Unity Domain Reload here.
@@ -2425,6 +2445,22 @@ namespace Synthos.BatchUploader
                         Repaint();
                         await RunHandoffBuildStep(outfit, targetAvatarRoot, blueprintId, platform);
 
+                        _batchSubProgress = 1.0f;
+                        Repaint();
+                        queue.RemoveAt(0);
+                        SessionState.SetString(SESSION_BATCH_QUEUE, string.Join("\n", queue));
+                        SessionState.SetInt(SESSION_BATCH_INDEX, currentIndex + 1);
+                        continue;
+                    }
+
+                    // --- Build, then upload in the background while the next outfit builds ---
+                    if (BackgroundUploadActive)
+                    {
+                        SetStatus($"[{currentIndex + 1}/{total}] Building {outfitName} ({platform}) using {targetAvatarRoot.name}...", MessageType.Info);
+                        _batchSubProgress = 0.4f;
+                        Repaint();
+                        await BuildForBackgroundUploadAsync(outfitName, targetAvatarRoot, blueprintId, platform,
+                                                            SessionState.GetString(SESSION_BATCH_VERSION, ""));
                         _batchSubProgress = 1.0f;
                         Repaint();
                         queue.RemoveAt(0);
@@ -2722,6 +2758,14 @@ namespace Synthos.BatchUploader
 
         private void FinishBatch()
         {
+            // An error path can get here while background uploads still run: finish once they're done
+            if (BackgroundUploadActive && (HasBackgroundUploads || (_bgWorker != null && !_bgWorker.IsCompleted)))
+            {
+                FinishAfterBackgroundUploads();
+                return;
+            }
+            SessionState.EraseBool(SESSION_BG_ON);
+
             // Learning steps are builds, not uploads
             int total = Math.Max(0, SessionState.GetInt(SESSION_BATCH_TOTAL, 0) - SessionState.GetInt(SESSION_LEARNING_BUILDS, 0));
             SessionState.EraseInt(SESSION_LEARNING_BUILDS);
@@ -2809,8 +2853,9 @@ namespace Synthos.BatchUploader
         {
             if (_queueLoopRunning && _cts != null)
             {
-                _cts.Cancel();
+                // Status first: Cancel() can run the batch's own cancel (and its final status) right here
                 SetStatus("Cancelling — waiting for the current step to stop...", MessageType.Warning);
+                _cts.Cancel();
                 Repaint();
             }
             else
@@ -2824,6 +2869,7 @@ namespace Synthos.BatchUploader
             EditorApplication.update -= HandleResumeBatch;
             SessionState.SetBool(SESSION_BATCH_ACTIVE, false);
             SessionState.EraseBool(SESSION_IS_DIRECT_UPLOAD);
+            ClearBackgroundUploads();
             EndHandoffJobOnCancel();
             ClearSizeReports();
             SessionState.EraseBool(SESSION_RESET_ON_WAKE);

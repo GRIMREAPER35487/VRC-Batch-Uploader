@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0-beta.13] - 2026-12-19
+
+### Added
+
+- **Upload while the next outfit builds** (in Batch Upload's options). Each outfit is built, then uploaded in the background while the next one builds, so uploads stop adding to the batch's time (about 12–15 s per outfit). The upload runs off the editor's main thread with the same steps as the SDK's (the file, its signature, then the avatar), so Unity freezing during the next build doesn't stall it; if that can't be used it falls back to the SDK's upload. The batch waits for the uploads before switching platform and at the end, and a line under the button shows what is uploading.
+- **Lists…** next to Batch Upload (was **All lists…**) opens a window with a checkbox per list and how many outfits in each are ready, so you pick which lists go in one batch. It warns if two ticked lists share a Blueprint ID and remembers your ticks for the session.
+
+### Changed
+
+- With **Upload while the next outfit builds** on, the SDK builds the bundle uncompressed and the uploader compresses it (LZMA, the same bytes the SDK makes) on a worker thread before uploading, so the editor no longer waits for it: the Unity bundle step went from 42.4 s / 18.6 s to 22.6 s / 10.6 s in a two-outfit test. The size limits are checked on the compressed file, and the upload log says how long the compression took.
+
 ## [1.4.0-beta.12] - 2026-12-19
 
 ### Added

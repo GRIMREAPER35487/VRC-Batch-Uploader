@@ -465,49 +465,15 @@ namespace Synthos.BatchUploader
             }
         }
 
-        /// <summary>The opt-in button next to Batch Upload All: uploads every list, one after another.</summary>
+        /// <summary>The opt-in button next to Batch Upload: pick which lists go in one batch.</summary>
         private void DrawUploadAllListsButton()
         {
             if (!HasMultipleLists) return;
 
-            var content = new GUIContent("All lists…",
-                "Upload the included outfits of every list in one batch. While a list uploads, the other lists' folders are hidden.");
-            if (!GUILayout.Button(content, GUILayout.Width(80), GUILayout.Height(28))) return;
-
-            var perList = _lists
-                .Select(l => (list: l, outfits: GetListOutfits(l)
-                    .Where(o => o != null && o.Go != null && o.IncludeInBatch && !string.IsNullOrWhiteSpace(o.BlueprintId) &&
-                                OutfitInBatchScope(o))
-                    .ToList()))
-                .ToList();
-            var batch = perList.SelectMany(p => p.outfits).ToList();
-            if (batch.Count == 0)
-            {
-                SetStatus("No list has an outfit ready to upload.", MessageType.Warning);
-                return;
-            }
-
-            string lines = string.Join("\n", perList.Select(p => $"• {p.list.Name} (\"{p.list.Folder}\"): {p.outfits.Count} outfit(s)"));
-
-            // The same avatar in two lists would be uploaded twice, the second overwriting the first
-            var shared = perList
-                .SelectMany(p => p.outfits.Select(o => (p.list, o)))
-                .GroupBy(x => x.o.BlueprintId)
-                .Where(g => g.Select(x => x.list).Distinct().Count() > 1)
-                .Select(g => string.Join(" and ", g.Select(x => $"{x.list.Name} / {x.o.Name}")))
-                .ToList();
-            string warning = shared.Count == 0 ? "" :
-                "\n\nThese outfits share a blueprint ID across lists, so the later upload replaces the earlier one:\n• " +
-                string.Join("\n• ", shared);
-
-            bool ok = EditorUtility.DisplayDialog(
-                "Upload all lists",
-                $"Upload every list in one batch?\n\n{lines}{warning}" +
-                (BatchPlatformScope == BatchPlatforms.All ? "" : $"\n\nSide: {BatchPlatformsLabel(BatchPlatformScope)}."),
-                "Upload all", "Cancel");
-            if (!ok) return;
-
-            _ = StartBatchAsync(batch, isDirectUpload: false);
+            var content = new GUIContent("Lists…",
+                "Pick which lists to upload in one batch. While a list uploads, the other lists' folders are hidden.");
+            if (GUILayout.Button(content, GUILayout.Width(80), GUILayout.Height(28)))
+                UploadListsWindow.Open(this);
         }
 
         /// <summary>Small dialog for naming a new list (and its folder) or renaming one.</summary>
