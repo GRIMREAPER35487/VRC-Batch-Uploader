@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.0-beta.14] - 2026-12-20
+
 ### Changed
 
 - **No fixed 1.5 s wait after switching outfits; the switch is checked instead.** The batch waits a few editor updates, so anything reacting to the switch has run, then checks the switch took effect on the avatar it's about to build: only this outfit active (others EditorOnly), its list folder shown and the others hidden, and its blueprint ID, blendshapes and material overrides set. If something doesn't match within about 1.5 s, the batch stops and says what, instead of building the wrong outfit. About 1.3 minutes less over a 51-upload batch.
