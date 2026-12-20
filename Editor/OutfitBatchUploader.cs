@@ -1514,33 +1514,11 @@ namespace Synthos.BatchUploader
         {
             if (target.MaterialOverrides.Count == 0) return;
 
-            bool isMobileRoot = (_uploadMode == UploadMode.SameProject) &&
-                                (avRoot == _androidAvatarRoot || avRoot == _iosAvatarRoot);
-
             foreach (var mo in target.MaterialOverrides)
             {
-                string rendererPath = isMobileRoot
-                    ? (!string.IsNullOrEmpty(mo.AndroidRendererPath) ? mo.AndroidRendererPath : mo.RendererPath)
-                    : mo.RendererPath;
-
-                int slot = isMobileRoot
-                    ? (!string.IsNullOrEmpty(mo.AndroidRendererPath) ? mo.AndroidMaterialSlot : mo.MaterialSlot)
-                    : mo.MaterialSlot;
-
-                string targetGuid = isMobileRoot ? mo.AndroidOverrideMatGuid : mo.OverrideMatGuid;
-
-                if (string.IsNullOrEmpty(rendererPath) || string.IsNullOrEmpty(targetGuid)) continue;
-
-                Transform t = avRoot.transform.Find(rendererPath);
-                if (t == null) continue;
-                Renderer r = t.GetComponent<Renderer>();
-                if (r == null) continue;
-
+                if (!TryResolveMaterialOverride(mo, avRoot, out Renderer r, out int slot, out Material overrideMat, out string rendererPath))
+                    continue;
                 var mats = r.sharedMaterials;
-                if (slot < 0 || slot >= mats.Length) continue;
-
-                Material overrideMat = LoadMaterialByGuid(targetGuid);
-                if (overrideMat == null) continue;
 
                 // Capture original
                 Material currentMat = mats[slot];
@@ -1565,6 +1543,106 @@ namespace Synthos.BatchUploader
                 r.sharedMaterials = mats;
                 EditorUtility.SetDirty(r);
             }
+        }
+
+        /// <summary>Where one material override goes on this avatar root. False when it is skipped
+        /// (no renderer, slot or material for this root); shared by applying and checking.</summary>
+        private bool TryResolveMaterialOverride(MaterialOverride mo, GameObject avRoot, out Renderer renderer,
+                                                out int slot, out Material overrideMat, out string rendererPath)
+        {
+            renderer = null; overrideMat = null;
+            bool isMobileRoot = (_uploadMode == UploadMode.SameProject) &&
+                                (avRoot == _androidAvatarRoot || avRoot == _iosAvatarRoot);
+
+            rendererPath = isMobileRoot
+                ? (!string.IsNullOrEmpty(mo.AndroidRendererPath) ? mo.AndroidRendererPath : mo.RendererPath)
+                : mo.RendererPath;
+            slot = isMobileRoot
+                ? (!string.IsNullOrEmpty(mo.AndroidRendererPath) ? mo.AndroidMaterialSlot : mo.MaterialSlot)
+                : mo.MaterialSlot;
+            string targetGuid = isMobileRoot ? mo.AndroidOverrideMatGuid : mo.OverrideMatGuid;
+
+            if (string.IsNullOrEmpty(rendererPath) || string.IsNullOrEmpty(targetGuid)) return false;
+            Transform t = avRoot.transform.Find(rendererPath);
+            if (t == null) return false;
+            renderer = t.GetComponent<Renderer>();
+            if (renderer == null) return false;
+            if (slot < 0 || slot >= renderer.sharedMaterials.Length) return false;
+            overrideMat = LoadMaterialByGuid(targetGuid);
+            return overrideMat != null;
+        }
+
+        /// <summary>
+        /// Checks that switching to <paramref name="target"/> took effect on the avatar about to be built:
+        /// its list folder shown and the others hidden, only this outfit active (and not EditorOnly), the
+        /// blueprint ID, blendshapes and material overrides set. Null when everything matches, otherwise
+        /// what doesn't. Mirrors <see cref="ActivateOutfit"/>.
+        /// </summary>
+        private string OutfitSwitchProblem(OutfitEntry target, GameObject avRoot)
+        {
+            if (avRoot == null) return "no avatar root for this platform";
+            string folderName = string.IsNullOrEmpty(target.ListFolder) ? _outfitsParentName : target.ListFolder;
+
+            var outfits = FindDeepChild(avRoot.transform, folderName);
+            if (HasMultipleLists)
+            {
+                if (outfits != null && (!outfits.gameObject.activeSelf || outfits.gameObject.CompareTag("EditorOnly")))
+                    return $"list folder '{folderName}' is hidden";
+                foreach (var list in _lists)
+                {
+                    if (list.Folder == folderName) continue;
+                    var other = FindDeepChild(avRoot.transform, list.Folder);
+                    if (other == null || other == outfits) continue;
+                    if (outfits != null && (outfits.IsChildOf(other) || other.IsChildOf(outfits))) continue;
+                    if (other.gameObject.activeSelf || !other.gameObject.CompareTag("EditorOnly"))
+                        return $"other list folder '{list.Folder}' is still in the build";
+                }
+            }
+
+            if (outfits != null)
+            {
+                bool found = false;
+                foreach (Transform child in outfits)
+                {
+                    bool want = child.gameObject.name == target.Name;
+                    found |= want;
+                    if (child.gameObject.activeSelf != want || child.gameObject.CompareTag("EditorOnly") == want)
+                        return want ? $"'{child.name}' isn't active" : $"'{child.name}' (another outfit) is still active";
+                }
+                if (!found) return $"'{target.Name}' isn't in '{folderName}'";
+            }
+
+            if (!string.IsNullOrWhiteSpace(target.BlueprintId))
+            {
+                var pm = avRoot.GetComponentInChildren<PipelineManager>();
+                if (pm != null && pm.blueprintId != target.BlueprintId)
+                    return $"blueprint ID is {pm.blueprintId}, not {target.BlueprintId}";
+            }
+
+            if (target.BlendShapes.Count > 0)
+            {
+                var skin = GetSkinRendererForAvatar(avRoot);
+                if (skin != null && skin.sharedMesh != null)
+                    foreach (var kv in target.BlendShapes)
+                    {
+                        int idx = skin.sharedMesh.GetBlendShapeIndex(kv.Key);
+                        if (idx >= 0 && Mathf.Abs(skin.GetBlendShapeWeight(idx) - kv.Value) > 0.01f)
+                            return $"blendshape '{kv.Key}' is {skin.GetBlendShapeWeight(idx):0.##}, not {kv.Value:0.##}";
+                    }
+            }
+
+            // Later overrides of the same slot win, as when they were applied
+            var expected = new Dictionary<(Renderer, int), (Material mat, string path)>();
+            foreach (var mo in target.MaterialOverrides)
+                if (TryResolveMaterialOverride(mo, avRoot, out var r, out int slot, out var mat, out string path))
+                    expected[(r, slot)] = (mat, path);
+            foreach (var kv in expected)
+            {
+                var have = kv.Key.Item1.sharedMaterials[kv.Key.Item2];
+                if (have != kv.Value.mat)
+                    return $"'{kv.Value.path}' slot {kv.Key.Item2} has '{(have != null ? have.name : "nothing")}', not the override '{kv.Value.mat.name}'";
+            }
+            return null;
         }
 
         /// <summary>Sets the chosen outfit to Untagged and all others to EditorOnly across target avatar root(s).
@@ -2054,6 +2132,42 @@ namespace Synthos.BatchUploader
             return true;
         }
 
+        /// <summary>
+        /// Completes after the editor has run <paramref name="frames"/> more updates, so delayed
+        /// calls and hierarchy callbacks queued by the outfit switch have run before the build.
+        /// </summary>
+        private static Task EditorFramesAsync(int frames, CancellationToken ct)
+        {
+            var done = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            int left = frames;
+            void Tick()
+            {
+                if (ct.IsCancellationRequested)
+                {
+                    EditorApplication.update -= Tick;
+                    done.TrySetCanceled();
+                    return;
+                }
+                if (--left > 0)
+                    return;
+                EditorApplication.update -= Tick;
+                done.TrySetResult(true);
+            }
+            EditorApplication.update += Tick;
+            return done.Task;
+        }
+
+        /// <summary>
+        /// Before each build in a batch: the SDK builds from the scene in memory, so the scene save
+        /// (~0.4 s) and asset refresh (~0.3 s) of <see cref="FlushScene"/> are left to the platform
+        /// switch and the end of the batch. The switch check after it confirms the outfit is in place.
+        /// </summary>
+        private static void FlushForBuild()
+        {
+            AssetDatabase.SaveAssets();
+            EditorApplication.Step();
+        }
+
         // ---- Flush scene so the SDK builder sees the tag change ----
         private static void FlushScene()
         {
@@ -2362,6 +2476,8 @@ namespace Synthos.BatchUploader
                             if (HandleBackgroundFailure()) return;
                         }
 
+                        // Builds don't save the scene (FlushForBuild); save it before the switch, as at the end
+                        FlushScene();
                         SetStatus($"Switching to {platform} for {outfitName}...", MessageType.Info);
                         _batchSubProgress = 0.1f;
                         Repaint();
@@ -2393,10 +2509,21 @@ namespace Synthos.BatchUploader
                     }
 
                     ActivateOutfit(outfit, platform);
-                    FlushScene();
+                    FlushForBuild();
                     _batchSubProgress = 0.3f;
                     Repaint();
-                    await Task.Delay(1500, _cts.Token);
+                    // Switching is synchronous; this lets other tools' delayed reactions to it run
+                    // (was a fixed 1.5 s wait, ~1.3 min over a 51-upload batch). Then check the switch
+                    // really took effect, giving it up to ~1.5 s more, and stop rather than build the wrong outfit.
+                    await EditorFramesAsync(5, _cts.Token);
+                    string switchProblem = OutfitSwitchProblem(outfit, GetTargetAvatarForPlatform(platform));
+                    for (int wait = 0; switchProblem != null && wait < 10; wait++)
+                    {
+                        await Task.Delay(150, _cts.Token);
+                        switchProblem = OutfitSwitchProblem(outfit, GetTargetAvatarForPlatform(platform));
+                    }
+                    if (switchProblem != null)
+                        throw new Exception($"Switching to '{outfitName}' ({platform}) didn't take effect: {switchProblem}. Stopped before building it.");
 
                     // Double-check platform before upload safeguard
                     if (GetCurrentPlatform() != platform)
@@ -2816,10 +2943,10 @@ namespace Synthos.BatchUploader
             {
                 ResetToFirstOutfit(true);
             }
-            else if (wasMultiList)
+            else
             {
-                ShowActiveListFolder();
-                FlushScene();
+                if (wasMultiList) ShowActiveListFolder();
+                FlushScene(); // builds in the batch don't save the scene, so save it once here
             }
 
             SessionState.SetBool(SESSION_BATCH_ACTIVE, false);
