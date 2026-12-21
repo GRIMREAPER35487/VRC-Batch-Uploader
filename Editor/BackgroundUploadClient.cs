@@ -270,7 +270,6 @@ namespace Synthos.BatchUploader
                 else
                     await UploadSimple(filename, Part.File, file, mimeType, fileMd5, (s, p) => onProgress?.Invoke(s, 0.15f + p * 0.75f), ct).ConfigureAwait(false);
                 onProgress?.Invoke("File Uploaded!", 0.9f);
-                await Wait(1000, ct).ConfigureAwait(false);
 
                 onProgress?.Invoke("Starting signature upload...", 0.95f);
                 if (latest.Signature.Status != "waiting")
@@ -280,21 +279,23 @@ namespace Synthos.BatchUploader
                 else
                     await UploadSimple(sigPath, Part.Signature, file, MimeType(".sig"), sigMd5, (s, p) => onProgress?.Invoke(s, 0.95f + p * 0.04f), ct).ConfigureAwait(false);
                 onProgress?.Invoke("Signature Uploaded!", 0.99f);
-                await Wait(1000, ct).ConfigureAwait(false);
 
-                // The SDK waits 5 s and reads the record again. This also waits until VRChat says the
-                // file is complete, so the avatar is never pointed at a file still being processed.
+                // The SDK pauses 1 s after each transfer, then waits a fixed 5 s and reads the record once (~8 s of
+                // waiting per upload, whatever its size). Instead, read it right away and then every second until
+                // VRChat says the file and signature are complete, so the avatar is never pointed at a file that's
+                // still being processed. Slower checks after the first few; gives up after a minute.
                 onProgress?.Invoke("Refreshing data...", 0.99f);
-                await Wait(5000, ct).ConfigureAwait(false);
-                for (int i = 0; ; i++)
+                for (int waited = 0; ; )
                 {
                     file = await Send<VRCFile>(HttpMethod.Get, $"file/{file.ID}", null, ct).ConfigureAwait(false);
                     var v = file.Versions[file.GetLatestVersion()];
                     if (v.File?.Status == "complete" && v.Signature?.Status == "complete") break;
                     if (v.Status == "error" || v.File?.Status == "error")
                         throw new Exception("VRChat couldn't process the uploaded file.");
-                    if (i >= 12) throw new Exception("VRChat is still processing the uploaded file after a minute.");
-                    await Wait(5000, ct).ConfigureAwait(false);
+                    if (waited >= 60000) throw new Exception("VRChat is still processing the uploaded file after a minute.");
+                    int ms = waited < 5000 ? 1000 : 5000;
+                    await Wait(ms, ct).ConfigureAwait(false);
+                    waited += ms;
                 }
                 onProgress?.Invoke("File upload finished", 1f);
                 return file.Versions[file.GetLatestVersion()].File.URL;

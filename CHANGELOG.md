@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Uploads at once (1–3, default 2)**, under "Upload while the next outfit builds". With warm caches a PC build now finishes faster than its upload, so with one upload at a time they fell further and further behind, and the switch to Android waited over a minute for the queue. Now up to that many finished outfits upload side by side, each compressing its own file first. Two uploads of the same avatar never run at once. Use 1 if your internet upload is slow.
+- **Minimal layout during batches** (on by default). A batch closes every window except the Batch Uploader and the Console, and loads your layout back when it ends (or from "Restore window layout" if Unity closed mid-batch). Every platform switch reloads scripts, and each open window has to wake up again: in a big project that cost about 18 s per switch. With "Upload while the next outfit builds", the VRChat SDK panel is closed too and a hidden one stands in for the SDK's builder: it keeps your login, other tools (VRCFury, Quest Tools, Avatar Compressor) still hook into it, and it skips the visible panel's checks of the selected avatar, which ran again on every outfit.
+- The log now says how long the batch waited for uploads before each platform switch and at the end, and how fast each upload sent its file (MB/s).
+
+### Changed
+
+- **Background uploads finish ~7 s sooner each.** They copied the SDK's fixed pauses (1 s after the file, 1 s after the signature, then a flat 5 s before reading the file back), about 8 s of waiting per upload whatever its size: a 5 MB mobile upload took 10.4 s. Now the batch reads the file back right away and then every second until VRChat says it's complete, so the avatar is still never pointed at a file that's being processed (it gives up after a minute, as before). Shortens the wait for the last uploads before each platform switch and at the end.
+
 ## [1.4.0-beta.14] - 2026-12-20
 
 ### Changed

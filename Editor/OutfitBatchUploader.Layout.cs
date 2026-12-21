@@ -780,6 +780,7 @@ namespace Synthos.BatchUploader
                 EditorPrefs.SetBool(PREFS_PROCEED_ON_ERROR, _proceedOnError);
 
             DrawBackgroundUploadOption();
+            DrawMinimalLayoutOption();
 
             EditorGUI.BeginChangeCheck();
             _soundEnabled = EditorGUILayout.ToggleLeft(new GUIContent("Play Sound on Finish",

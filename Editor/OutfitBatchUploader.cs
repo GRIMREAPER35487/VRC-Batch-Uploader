@@ -213,7 +213,8 @@ namespace Synthos.BatchUploader
             // Give a pending platform-switch reload time to start before resuming in this domain
             if (EditorApplication.timeSinceStartup < _resumeNotBefore) return;
 
-            // Wait for VRC SDK Builder to re-initialize
+            // Wait for VRC SDK Builder to re-initialize (the minimal layout's hidden panel is made here)
+            EnsureHiddenSdkPanel();
             if (!VRCSdkControlPanel.TryGetBuilder<IVRCSdkAvatarBuilderApi>(out _)) return;
 
             // NEW: Wait for user to be logged in before resuming
@@ -235,6 +236,10 @@ namespace Synthos.BatchUploader
             if (EditorApplication.isCompiling || EditorApplication.isUpdating) return;
 
             EditorApplication.update -= HandleFinishedBatch;
+
+            // The minimal layout goes first: loading the saved one replaces this window, and the new
+            // window picks up the result below (it's still in SessionState)
+            if (RestoreBatchLayout()) return;
 
             if (SessionState.GetBool(SESSION_RESET_ON_WAKE, false))
             {
@@ -2352,7 +2357,9 @@ namespace Synthos.BatchUploader
 
             _isBatchUploading = true;
             _cts = new CancellationTokenSource();
-            
+            // On the next editor tick, not from inside this window's GUI; the first build waits a few ticks anyway
+            if (!isDirectUpload) EditorApplication.delayCall += EnterBatchLayout;
+
             _ = ProcessBatchQueueAsync();
         }
 
@@ -2543,6 +2550,7 @@ namespace Synthos.BatchUploader
                         Repaint();
                         try
                         {
+                            EnsureHiddenSdkPanel();
                             if (!VRCSdkControlPanel.TryGetBuilder<IVRCSdkAvatarBuilderApi>(out var learnBuilder))
                                 throw new Exception("SDK Builder not available.");
                             await learnBuilder.Build(targetAvatarRoot);
@@ -2601,6 +2609,7 @@ namespace Synthos.BatchUploader
                     _batchSubProgress = 0.4f;
                     Repaint();
                     
+                    EnsureHiddenSdkPanel();
                     if (!VRCSdkControlPanel.TryGetBuilder<IVRCSdkAvatarBuilderApi>(out var builder))
                         throw new Exception("SDK Builder not available.");
                     
@@ -2886,7 +2895,7 @@ namespace Synthos.BatchUploader
         private void FinishBatch()
         {
             // An error path can get here while background uploads still run: finish once they're done
-            if (BackgroundUploadActive && (HasBackgroundUploads || (_bgWorker != null && !_bgWorker.IsCompleted)))
+            if (BackgroundUploadActive && (HasBackgroundUploads || BackgroundWorkersRunning))
             {
                 FinishAfterBackgroundUploads();
                 return;
@@ -3020,6 +3029,13 @@ namespace Synthos.BatchUploader
                 // A domain reload is coming; show the message once it has finished
                 SessionState.SetString(SESSION_FINAL_STATUS_MSG, message);
                 SessionState.SetInt(SESSION_FINAL_STATUS_TYPE, (int)type);
+            }
+            else if (SessionState.GetBool(SESSION_LAYOUT_ACTIVE, false))
+            {
+                // Loading the saved layout replaces this window: the new one shows the message
+                SessionState.SetString(SESSION_FINAL_STATUS_MSG, message);
+                SessionState.SetInt(SESSION_FINAL_STATUS_TYPE, (int)type);
+                RestoreBatchLayout();
             }
             else
             {

@@ -6,6 +6,8 @@
 //    the SDK's file name)
 //  - in the upload: ownership and the copyright agreement, the version in the description, the
 //    fallback tag, then the file itself; afterwards Quest Tools hears that it was uploaded
+// Up to "Uploads at once" uploads run side by side (each compresses its own file first), so a quick
+// build doesn't leave the uploads further and further behind.
 // The batch waits for the uploads before it switches platform or finishes. Uploads waiting when the
 // editor reloads its scripts are kept in SessionState and uploaded when the batch resumes.
 
@@ -29,6 +31,7 @@ namespace Synthos.BatchUploader
     public partial class OutfitBatchUploader
     {
         private const string PREFS_BACKGROUND_UPLOAD  = "ShiroOutfitUploader_BackgroundUpload";
+        private const string PREFS_UPLOADS_AT_ONCE    = "ShiroOutfitUploader_UploadsAtOnce";
         private const string SESSION_BG_ON            = "Synthos_BgUpload_On";
         private const string SESSION_BG_JOBS          = "Synthos_BgUpload_Jobs";
         private const string SESSION_BG_FAILURE       = "Synthos_BgUpload_Failure";
@@ -41,10 +44,18 @@ namespace Synthos.BatchUploader
         /// <summary>Test seam: replaces the platform switch. Never set outside tests.</summary>
         internal static Func<VRCPlatform, bool> SwitchPlatformOverride;
 
-        [NonSerialized] private Task _bgWorker;
-        [NonSerialized] private string _bgLabel = "";
-        [NonSerialized] private string _bgStage = "";
-        [NonSerialized] private float _bgProgress;
+        [NonSerialized] private readonly List<Task> _bgWorkers = new List<Task>();
+        /// <summary>The jobs being uploaded now, in the order they started.</summary>
+        [NonSerialized] private readonly List<BgJob> _bgActive = new List<BgJob>();
+
+        private bool BackgroundWorkersRunning => _bgWorkers.Any(t => !t.IsCompleted);
+
+        /// <summary>How many background uploads run side by side (1–3).</summary>
+        internal static int UploadsAtOnce
+        {
+            get => Mathf.Clamp(EditorPrefs.GetInt(PREFS_UPLOADS_AT_ONCE, 2), 1, 3);
+            set => EditorPrefs.SetInt(PREFS_UPLOADS_AT_ONCE, Mathf.Clamp(value, 1, 3));
+        }
 
         private static bool BackgroundUploadEnabled
         {
@@ -67,6 +78,14 @@ namespace Synthos.BatchUploader
             public bool NeedsPack;
             /// <summary>How long packing took (not saved).</summary>
             public double PackSeconds = -1;
+            /// <summary>Sending the file: how long and how big (not saved).</summary>
+            public double SendSeconds = -1;
+            public long SendBytes;
+            /// <summary>The job's path when a worker took it (packing changes <see cref="Path"/>; not saved).</summary>
+            public string Key;
+            /// <summary>Shown under the progress bar while it uploads; written from the upload's thread.</summary>
+            public volatile string Stage = "";
+            public volatile float Progress;
 
             public string Serialize() =>
                 string.Join("\t", Clean(Label), Id, Platform, Path, Clean(Version), FallbackInvalid ? "1" : "0", NeedsPack ? "1" : "0");
@@ -109,12 +128,12 @@ namespace Synthos.BatchUploader
         /// <summary>Stop: drops the uploads not done yet and their files.</summary>
         private void ClearBackgroundUploads()
         {
-            if (_bgWorker != null && !_bgWorker.IsCompleted) _cts?.Cancel();
+            if (BackgroundWorkersRunning) _cts?.Cancel();
             foreach (var job in LoadBgJobs()) { TryDelete(job.Path); TryDelete(job.PackedPath); }
             SessionState.EraseString(SESSION_BG_JOBS);
             SessionState.EraseString(SESSION_BG_FAILURE);
             SessionState.EraseBool(SESSION_BG_ON);
-            _bgLabel = "";
+            _bgActive.Clear();
         }
 
         // ------------------------------------------------------------------ build side
@@ -134,6 +153,7 @@ namespace Synthos.BatchUploader
             }
             else
             {
+                EnsureHiddenSdkPanel();
                 if (!VRCSdkControlPanel.TryGetBuilder<IVRCSdkAvatarBuilderApi>(out var builder))
                     throw new Exception("SDK Builder not available.");
                 // Built as an upload, like Build & Upload does (VRCFury and others check this).
@@ -259,7 +279,7 @@ namespace Synthos.BatchUploader
         private async Task PackIfNeededAsync(BgJob job, Func<string, string> checkDownload, CancellationToken ct)
         {
             if (!job.NeedsPack) return;
-            _bgStage = "compressing";
+            job.Stage = "compressing";
             string raw = job.Path, packed = job.PackedPath;
             var sw = System.Diagnostics.Stopwatch.StartNew();
             if (BundlePacker.CanPackOffMainThread)
@@ -305,7 +325,9 @@ namespace Synthos.BatchUploader
         private async Task DrainBackgroundUploadsAsync(string why)
         {
             EnsureBackgroundUploads();
-            while (HasBackgroundUploads || (_bgWorker != null && !_bgWorker.IsCompleted))
+            int waitingFor = LoadBgJobs().Count;
+            var waited = System.Diagnostics.Stopwatch.StartNew();
+            while (HasBackgroundUploads || BackgroundWorkersRunning)
             {
                 _cts?.Token.ThrowIfCancellationRequested();
                 int n = LoadBgJobs().Count;
@@ -314,6 +336,9 @@ namespace Synthos.BatchUploader
                 await Task.Delay(250, _cts?.Token ?? CancellationToken.None);
                 EnsureBackgroundUploads();
             }
+            if (waitingFor > 0)
+                Debug.Log($"[OutfitBatchUploader] Waited {waited.Elapsed.TotalSeconds:0.0} s for {waitingFor} upload{(waitingFor == 1 ? "" : "s")} {why} " +
+                          $"({UploadsAtOnce} at once).");
         }
 
         /// <summary>
@@ -352,73 +377,88 @@ namespace Synthos.BatchUploader
 
         // ------------------------------------------------------------------ upload side
 
-        /// <summary>Starts the background worker when there's something to upload and none is running.</summary>
+        /// <summary>Starts upload workers, up to "Uploads at once", while jobs wait that none has taken.</summary>
         private void EnsureBackgroundUploads()
         {
-            if (_bgWorker != null && !_bgWorker.IsCompleted) return;
-            if (!HasBackgroundUploads) return;
-            if (_cts == null) _cts = new CancellationTokenSource();
-            _bgWorker = RunBackgroundUploadsAsync(_cts.Token);
+            _bgWorkers.RemoveAll(t => t.IsCompleted);
+            while (_bgWorkers.Count < UploadsAtOnce && NextBgJob() != null)
+            {
+                if (_cts == null) _cts = new CancellationTokenSource();
+                if (UploadsAtOnce > 1) ConnectionLimits.Raise(8);
+                // Takes its first job before it returns, so the loop sees it taken
+                _bgWorkers.Add(RunBackgroundUploadsAsync(_cts.Token));
+            }
         }
+
+        /// <summary>
+        /// The oldest job no worker has taken. Never a second upload of an avatar that's uploading now:
+        /// two at once of the same avatar could finish in either order.
+        /// </summary>
+        private BgJob NextBgJob() =>
+            LoadBgJobs().FirstOrDefault(j => _bgActive.All(a => a.Key != j.Path && a.Id != j.Id));
 
         private async Task RunBackgroundUploadsAsync(CancellationToken ct)
         {
             while (!ct.IsCancellationRequested)
             {
-                var jobs = LoadBgJobs();
-                if (jobs.Count == 0) break;
-                var job = jobs[0];
+                var job = NextBgJob();
+                if (job == null) break;
                 string jobKey = job.Path, packedPath = job.PackedPath;
-                _bgLabel = $"{job.Label} ({job.Platform})";
-                _bgStage = "starting";
-                _bgProgress = 0f;
-
-                Exception error = null;
-                for (int attempt = 1; attempt <= 2; attempt++)
+                job.Key = jobKey;
+                job.Stage = "starting";
+                job.Progress = 0f;
+                _bgActive.Add(job);
+                try
                 {
-                    try
+                    Exception error = null;
+                    for (int attempt = 1; attempt <= 2; attempt++)
                     {
-                        await UploadJobAsync(job, ct);
-                        error = null;
-                        break;
-                    }
-                    catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
-                    catch (Exception ex)
-                    {
-                        error = ex;
-                        if (attempt == 1 && !(ex is OwnershipFailure) && !(ex is SizeLimitFailure))
+                        try
                         {
-                            Debug.LogWarning($"[OutfitBatchUploader] Background upload of '{job.Label}' ({job.Platform}) failed, trying again: {GetFailureReason(ex)}");
-                            _bgStage = "trying again";
-                            try { await Task.Delay(5000, ct); } catch (OperationCanceledException) { return; }
+                            await UploadJobAsync(job, ct);
+                            error = null;
+                            break;
                         }
-                        else break;
+                        catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
+                        catch (Exception ex)
+                        {
+                            error = ex;
+                            if (attempt == 1 && !(ex is OwnershipFailure) && !(ex is SizeLimitFailure))
+                            {
+                                Debug.LogWarning($"[OutfitBatchUploader] Background upload of '{job.Label}' ({job.Platform}) failed, trying again: {GetFailureReason(ex)}");
+                                job.Stage = "trying again";
+                                try { await Task.Delay(5000, ct); } catch (OperationCanceledException) { return; }
+                            }
+                            else break;
+                        }
                     }
-                }
 
-                if (error != null)
-                {
-                    string reason = GetFailureReason(error);
-                    Debug.LogError($"[OutfitBatchUploader] '{job.Label}' ({job.Platform}) failed to upload: {reason}\n\n{error}");
-                    PlayErrorSound();
-                    Enum.TryParse(job.Platform, out VRCPlatform plat);
-                    AddSkipped(job.Label, plat, reason);
-                    if (!SessionState.GetBool(SESSION_PROCEED_ON_ERROR, _proceedOnError))
+                    if (error != null)
                     {
-                        string shortMsg = reason.Length > 120 ? reason.Substring(0, 120) + "…" : reason;
-                        SessionState.SetString(SESSION_BG_FAILURE, $"{job.Label}\t{job.Platform}\t{shortMsg.Replace('\t', ' ')}");
+                        string reason = GetFailureReason(error);
+                        Debug.LogError($"[OutfitBatchUploader] '{job.Label}' ({job.Platform}) failed to upload: {reason}\n\n{error}");
+                        PlayErrorSound();
+                        Enum.TryParse(job.Platform, out VRCPlatform plat);
+                        AddSkipped(job.Label, plat, reason);
+                        if (!SessionState.GetBool(SESSION_PROCEED_ON_ERROR, _proceedOnError))
+                        {
+                            string shortMsg = reason.Length > 120 ? reason.Substring(0, 120) + "…" : reason;
+                            // The first failure is the one the batch asks about
+                            if (SessionState.GetString(SESSION_BG_FAILURE, "").Length == 0)
+                                SessionState.SetString(SESSION_BG_FAILURE, $"{job.Label}\t{job.Platform}\t{shortMsg.Replace('\t', ' ')}");
+                        }
                     }
-                }
 
-                // Done with it either way
-                var left = LoadBgJobs();
-                int i = left.FindIndex(j => j.Path == jobKey);
-                if (i >= 0) left.RemoveAt(i);
-                SaveBgJobs(left);
-                TryDelete(jobKey);
-                TryDelete(packedPath);
+                    // Done with it either way
+                    var left = LoadBgJobs();
+                    int i = left.FindIndex(j => j.Path == jobKey);
+                    if (i >= 0) left.RemoveAt(i);
+                    SaveBgJobs(left);
+                    TryDelete(jobKey);
+                    TryDelete(packedPath);
+                }
+                finally { _bgActive.Remove(job); }
             }
-            _bgLabel = "";
             Repaint();
         }
 
@@ -538,7 +578,7 @@ namespace Synthos.BatchUploader
         {
             if (!state.InfoDone)
             {
-                _bgStage = "checking the avatar";
+                job.Stage = "checking the avatar";
                 var avatar = await api.GetAvatar(job.Id, ct);
                 if (avatar.AuthorId != userId)
                     throw new OwnershipFailure("Avatar's current ID belongs to a different user, assign a different ID");
@@ -564,7 +604,7 @@ namespace Synthos.BatchUploader
                 }
                 if (changed)
                 {
-                    _bgStage = "updating the description";
+                    job.Stage = "updating the description";
                     avatar = await api.UpdateInfo(job.Id, avatar, ct);
                 }
                 state.Avatar = avatar;
@@ -572,14 +612,17 @@ namespace Synthos.BatchUploader
                 state.InfoDone = true;
             }
 
-            _bgStage = "uploading";
-            _bgProgress = 0f;
+            job.Stage = "uploading";
+            job.Progress = 0f;
             VRCAvatar result;
             try
             {
                 // Progress arrives on a background thread: only store it
                 if (job.NeedsPack) throw new Exception("The bundle wasn't compressed yet."); // never upload it uncompressed
-                result = await api.UpdateBundle(job.Id, state.Avatar, job.Path, (s, p) => { _bgStage = s; _bgProgress = p; }, ct);
+                var send = System.Diagnostics.Stopwatch.StartNew();
+                job.SendBytes = new FileInfo(job.Path).Length;
+                result = await api.UpdateBundle(job.Id, state.Avatar, job.Path, (s, p) => { job.Stage = s; job.Progress = p; }, ct);
+                job.SendSeconds = send.Elapsed.TotalSeconds;
             }
             catch (Exception ex) when (!(ex is OperationCanceledException) && (ex.Message ?? "").Contains("already uploaded"))
             {
@@ -599,8 +642,13 @@ namespace Synthos.BatchUploader
             if (!string.IsNullOrWhiteSpace(job.Version))
                 AvatarVersionManager.SetUploadedVersion(job.Id, job.Version);
             if (BackgroundUploadOverride == null) NotifyQuestToolsUploaded(job.Id);
+            var parts = new List<string>();
+            if (job.PackSeconds >= 0) parts.Add($"compressed off the main thread in {job.PackSeconds:0.0} s");
+            if (job.SendSeconds > 0)
+                parts.Add($"sent {job.SendBytes / (1024.0 * 1024.0):0.0} MB in {job.SendSeconds:0.0} s, " +
+                          $"{job.SendBytes / (1024.0 * 1024.0) / job.SendSeconds:0.0} MB/s");
             Debug.Log($"[OutfitBatchUploader] Uploaded '{job.Label}' ({job.Platform}) in the background" +
-                      (job.PackSeconds >= 0 ? $" (compressed off the main thread in {job.PackSeconds:0.0} s)." : "."));
+                      (parts.Count > 0 ? $" ({string.Join("; ", parts)})." : "."));
         }
 
         private static async Task CheckCopyrightForUpload(string avatarId, VRCAvatar avatar)
@@ -661,6 +709,18 @@ namespace Synthos.BatchUploader
                 "batch's time (about 12–15 s per outfit). The batch waits for the uploads before switching platform and at the end."),
                 BackgroundUploadEnabled);
             if (EditorGUI.EndChangeCheck()) BackgroundUploadEnabled = on;
+
+            using (new EditorGUI.DisabledScope(!on))
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                GUILayout.Space(18);
+                EditorGUI.BeginChangeCheck();
+                int n = EditorGUILayout.IntPopup(new GUIContent("Uploads at once",
+                        "How many finished outfits upload side by side. More helps when builds finish faster than " +
+                        "uploads (PC, with warm caches); use 1 if your internet upload is slow."),
+                    UploadsAtOnce, new[] { new GUIContent("1"), new GUIContent("2"), new GUIContent("3") }, new[] { 1, 2, 3 });
+                if (EditorGUI.EndChangeCheck()) UploadsAtOnce = n;
+            }
         }
 
         /// <summary>The line under the progress bar while a background upload runs.</summary>
@@ -668,10 +728,12 @@ namespace Synthos.BatchUploader
         {
             if (!BackgroundUploadActive) return;
             int waiting = LoadBgJobs().Count;
-            if (waiting == 0 || string.IsNullOrEmpty(_bgLabel)) return;
-            string more = waiting > 1 ? $"  ·  {waiting - 1} more waiting" : "";
-            EditorGUILayout.LabelField($"Uploading {_bgLabel} in the background: {_bgStage} ({_bgProgress * 100f:0}%){more}",
-                EditorStyles.miniLabel);
+            if (waiting == 0 || _bgActive.Count == 0) return;
+            foreach (var job in _bgActive.ToArray())
+                EditorGUILayout.LabelField($"Uploading {job.Label} ({job.Platform}) in the background: {job.Stage} ({job.Progress * 100f:0}%)",
+                    EditorStyles.miniLabel);
+            int more = waiting - _bgActive.Count;
+            if (more > 0) EditorGUILayout.LabelField($"{more} more waiting to upload", EditorStyles.miniLabel);
         }
     }
 }
