@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.0-beta.15] - 2026-12-20
+
 ### Added
 
 - **Uploads at once (1–3, default 2)**, under "Upload while the next outfit builds". With warm caches a PC build now finishes faster than its upload, so with one upload at a time they fell further and further behind, and the switch to Android waited over a minute for the queue. Now up to that many finished outfits upload side by side, each compressing its own file first. Two uploads of the same avatar never run at once. Use 1 if your internet upload is slow.
